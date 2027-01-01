@@ -273,7 +273,7 @@ func _input(event):
    KEY_B:
     mute=not mute
     AudioServer.set_bus_mute(0,mute)
-   KEY_F8:
+   KEY_H,KEY_F8:
     if playing:
      world.textures(4096 if world.texture_size==2048 else 2048)
      say("Terrain textures   %d px"%world.texture_size,2)
