@@ -1,0 +1,109 @@
+extends SceneTree
+
+var issues=[]
+func _initialize():
+ run.call_deferred()
+func check(ok,detail):
+ if not ok:
+  issues.append(detail)
+  if issues.size()<12:push_error(str(detail))
+
+func run():
+ var game=load("res://main.tscn").instantiate()
+ root.add_child(game)
+ await process_frame
+ game.begin()
+ game.set_physics_process(false)
+ game.set_process(false)
+ var w=game.world
+ var town=w.buildings
+ var c=game.climate
+ for lot in town.lots:
+  for i in range(-3,6):
+   var q=town.front_door(lot,-i*.5)
+   check(w.allowed(q),"Blocked entry %d at %s"%[lot.number,q])
+  check(town.near_lot(town.front_door(lot,-1.),-.12),"Indoor check %d"%lot.number)
+  check(town.solid(town.front_door(lot,0),true),"Vehicle in shop")
+ print("Checked ",town.lots.size()," entrances, total issues ",issues.size())
+ for path in w.routes:
+  for q in path[1]:check(w.allowed(q,false,true),"Road obstruction %s"%q)
+ for pier in w.piers:
+  check(w.allowed(pier[0]),"Deck")
+  check(w.allowed(pier[0]+pier[2]*20,true),"Shore")
+ var lobby=town.lots[2]
+ game.p=town.front_door(lobby,-1.5)
+ c.choose(21,true)
+ c.tick(game,.016)
+ game.fx.tick(game,.016)
+ check(town.indoor and not game.fx.flakes.visible,"Interior shelter")
+ game.p=town.front_door(lobby,2.)
+ c.tick(game,.016)
+ game.fx.tick(game,.016)
+ check(not town.indoor and game.fx.flakes.visible,"Snow outside")
+ game.tracks.tick(game,.1)
+ for actor in w.people:
+  game.p=game.location(actor)+Vector2(.12,.7)
+  game.action(true)
+  check(game.events.actor==actor and game.events.beat>0,"Talk "+actor.get_meta("title"))
+ for i in c.PRESETS.size():
+  c.choose(i,true)
+  c.tick(game,.1)
+  game.fx.tick(game,.1)
+ c.snow=0.
+ c.wet=0.
+ c.choose(21,true)
+ c.advance(30)
+ check(c.snow>.7,"accumulation")
+ c.choose(26,true)
+ c.hour=12.
+ c.advance(10)
+ check(c.snow<.6 and c.wet>.1,"thaw")
+ print("Weather states ",c.PRESETS.size(),", wetness after thaw ",c.wet)
+ game.recover()
+ game.traffic.tick(game,.016)
+ check(game.traffic.active.size()>0,"Day traffic")
+ c.hour=23.
+ game.traffic.tick(game,.016)
+ check(game.traffic.active.is_empty(),"Night traffic")
+ var motion=InputEventMouseMotion.new()
+ motion.screen_relative=Vector2(120.,8.)
+ game._input(motion)
+ game._process(1./144)
+ var first=game.cam.rotation.y
+ game._process(1./144)
+ check(first<0 and game.cam.rotation.y<first,"Free look between physics frames")
+ var total=0
+ for slot in 4:
+  for pick in game.factory.COUNT[slot]:
+   game.deploy(slot,pick)
+   game.action(true)
+   check(game.ride<0,"No exit "+game.factory.title(slot,pick))
+   game.action(true)
+   check(game.ride==slot,"Cannot board after exit "+game.factory.title(slot,pick))
+   if game.ride!=slot:
+    game.board(slot)
+   total+=1
+   game.stop_time=0
+   if slot==3:game.altitude=35.
+   var start=game.p
+   for n in 95:game.move_player(1./60,1,0)
+   check(game.ride==slot and game.p.distance_to(start)>1.5,"No drive "+game.factory.title(slot,pick))
+   game.update_camera(.016)
+   game.speed=0
+   if slot==3:game.altitude=0.
+   if pick%5==0:await process_frame
+ print("Drove ",total," variants. Issues ",issues.size())
+ game.recover()
+ c.choose(21,true)
+ c.snow=.7
+ game._physics_process(.016)
+ game.p+=Vector2(17,0)
+ game.tracks.tick(game,.25)
+ game.p-=Vector2(16,10)
+ game.tracks.tick(game,.25)
+ game._process(.016)
+ game.pause_for(game.chart)
+ await process_frame
+ game.queue_free()
+ await create_timer(.5).timeout
+ quit(1 if issues else 0)
