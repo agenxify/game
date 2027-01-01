@@ -19,7 +19,8 @@ Walk straight ahead for the harbor café, shops, and vehicle parking. The helico
 | T | Advance three hours |
 | Y • Shift+Y • U | Next or previous weather, toggle automatic forecasts |
 | R • Esc | Recover all vehicles at the harbor, pause or resume |
-| Q • F8 | Toggle grass, water tracing and anti-aliasing as a group, or switch terrain detail between 2048 and 4096 pixels |
+| Q | Toggle grass, water tracing and anti-aliasing as a group |
+| H | Switch terrain detail between 2048 and 4096 pixels |
 | B • F11 | Mute or toggle fullscreen |
 
 ## Field notes
@@ -28,7 +29,7 @@ Walk straight ahead for the harbor café, shops, and vehicle parking. The helico
 - Traffic operates from 06:00 to 19:30. Some residents shelter indoors in bad weather. Follow asphalt, dirt, gravel, stone, and timber routes between nine settlements. The mainland has 625 enterable buildings with eight reusable furnished layouts and 33 conversational residents.
 - The motor pool has ten car families and ten motorcycle families with five equipment and handling variants each, ten powered boats and ships, and two helicopters. These are modular vehicles. Flight is terrain-relative, and the sailing model samples multiple points on the same waves as the water shader. This is an arcade simulation.
 - High quality water traces reflection rays against the terrain height field and shades misses using the moving sky, sun and moon. Dynamic objects use rasterized lighting and shadow maps. Foam and breaking waves are procedural. The game uses GL Compatibility and requires no hardware ray tracing.
-- The release includes nine 4K ground materials, each with color, roughness, normal, height and cavity data plus mipmaps. The default loads the 2K levels for lower memory use. Switch with F8, or start with `godot --path . -- --4k`. Switching can briefly pause rendering. The 4K banks total about 1.61 GB before compression. Allow additional memory for the game, graphics driver and editor.
+- The release includes nine 4K ground materials, each with color, roughness, normal, height and cavity data plus mipmaps. The default loads the 2K levels for lower memory use. Press H in the running game to switch terrain detail between 2048 and 4096 pixels, or start with `godot --path . -- --4k`. Switching can briefly pause rendering. The 4K banks total about 1.61 GB before compression. Allow additional memory for the game, graphics driver and editor. F8 remains available in standalone builds; in the Godot editor, F8 stops the running project, so use H there.
 
 ## Development
 
