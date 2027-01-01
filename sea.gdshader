@@ -29,6 +29,7 @@ void fragment(){
  vec2 ripple=vec2(sin(q.x*2.1+q.y+clock*3.),cos(q.y*3.2-clock*3.6+sin(q.x)));
  float detail=1.-smoothstep(18.,96.,length(VERTEX));
  slope=slope*swell*(.36+.64*smoothstep(.0,6.,depth))+.027*ripple*detail;
+ slope+=.035*sin(q.yx*.41+sin(q*.18+clock*.31)*2.+clock*.5);
  slope+=.021*sin(q.yx*1.73+clock+sin(q*.57+clock))*(.35+.65*detail);
  vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
  NORMAL=(VIEW_MATRIX*vec4(n,0.)).xyz;
@@ -56,10 +57,12 @@ void fragment(){
  float curl=smoothstep(.19,.71,p.y/swell)*(1.-smoothstep(1.,6.,depth));
  foam+=max(1.-smoothstep(.1,.84,edge),curl*(.78+.21*ripple.x));
  foam+=smoothstep(.72,1.12,p.y/swell)*.52;
+ float breaker=sin(4.*depth-clock*2.3+sin(q.x*.34+q.y*.16));
+ foam+=smoothstep(.47,.95,breaker)*(1.-smoothstep(.55,3.7,depth))*.83;
  foam=clamp(foam,0.,1.);
  float fresnel=.038+.88*pow(1.-clamp(dot(n,v),0.,1.),4.);
- ALBEDO=mix(mix(vec3(.013,.27,.22),vec3(.004,.038,.066),1.-exp(-depth*.29)),vec3(.89,.95,.97),foam);
+ ALBEDO=mix(mix(vec3(.014,.49,.43),vec3(.003,.067,.13),1.-exp(-depth*.29)),vec3(.89,.95,.97),foam);
  EMISSION=reflection*fresnel*(1.-foam);
- ROUGHNESS=.14+foam*.54;
+ ROUGHNESS=.225+foam*.54;
  ALPHA=clamp(.17+fresnel+.86*(1.-exp(-depth*.37))+foam,.2,1.);
 }

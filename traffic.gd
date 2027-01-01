@@ -13,7 +13,7 @@ func start(game):
  tire.top_radius=.46
  tire.bottom_radius=.46
  tire.height=.26
- tire.radial_segments=12
+ tire.radial_segments=24
  tire.material=StandardMaterial3D.new()
  tire.material.albedo_color=Color("192024")
  for route in world.routes:
@@ -24,7 +24,7 @@ func start(game):
   routes.append(path)
   var count=ceili(path.get_baked_length()/149.)
   for i in count:
-   var car={"path":path,"distance":path.get_baked_length()*(i+.3)/count,"sign":1 if i%2 else -1,"speed":0.,"limit":11.+i%5,"node":null,"style":(i*13+count)%50,"q":Vector2.ZERO}
+   var car={"path":path,"distance":path.get_baked_length()*(i+.3)/count,"sign":1 if i%2 else -1,"speed":0.,"limit":11.+i%5,"node":null,"style":(i*13+count)%120,"q":Vector2.ZERO}
    cars.append(car)
 
 func create(c):
@@ -58,6 +58,7 @@ func tick(game,dt):
   c.q=q+f.orthogonal()*1.93
   var target=c.limit*(1.-.43*game.climate.snow)
   var delta=game.p-c.q
+  if world.coast.stop(c.q,f):target=0.
   if game.altitude<4 and abs(delta.cross(f))<2.2 and delta.dot(f)>0 and delta.dot(f)<10:target=0.
   for other in active:
    delta=other.q-c.q

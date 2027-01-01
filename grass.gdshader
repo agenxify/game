@@ -21,6 +21,9 @@ void vertex(){
  float port=step(abs(point.x),45.)*step(465.,point.y)*step(point.y,547.);
  float path=port*(1.-smoothstep(1.6,1.8,abs(abs(point.x)-11.)));
  float scale=(1.-smoothstep(24.,39.,length(point-center)))*smoothstep(4.9,6.1,d)*max(.62*port,smoothstep(2.5,4.2,h))*(1.-in_town)*(1.-path);
+ vec2 field_a=abs(point-vec2(-1400.,-350.));
+ vec2 field_b=abs(point-vec2(1280.,-580.));
+ if((field_a.x<110.&&field_a.y<305.)||(field_b.x<110.&&field_b.y<305.)||h>120.||d<9.)scale=0.;
  VERTEX-=MODEL_MATRIX[3].xyz;
  along=VERTEX.y*2.8;
  VERTEX*=scale;

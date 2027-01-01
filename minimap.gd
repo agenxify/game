@@ -21,9 +21,17 @@ func _draw():
  for v in game.fleet:
   var q=(game.location(v)-game.p)*R/reach
   if q.length()<R-4:draw_circle(C+q,2.8,Color("ff9864"))
+ for point in [Vector2(-15,496),Vector2(18,496),Vector2(19,454),Vector2(-1318,-304),Vector2(1362,-534)]:
+  var pos=(point-game.p)*R/reach
+  if pos.length()<R-5:draw_circle(C+pos,3.4,Color("49e8dc"))
+ for unit in game.combat.police:
+  if not unit.visible or unit.get_meta("down",false):continue
+  var pos=(game.location(unit)-game.p)*R/reach
+  if pos.length()<R-4:draw_circle(C+pos,3.6,Color("fa5271"))
  if game.waypoint!=null:
   var q=(game.waypoint-game.p)*R/reach
   draw_circle(C+q.limit_length(R-4),5,Color("ffcc59"))
+  draw_string(ThemeDB.fallback_font,C+Vector2(92,44),"%d m"%roundi(game.waypoint.distance_to(game.p)),0,-1,17,Color("ffcc59"))
  var a=Vector2.UP.rotated(-game.cam.rotation.y)
  var b=a.orthogonal()
  draw_colored_polygon(PackedVector2Array([C+a*11,C-a*6+b*6,C-a*3,C-a*6-b*6]),Color.WHITE)

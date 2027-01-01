@@ -4,6 +4,9 @@ var dust
 var sparks
 var engine=AudioStreamPlayer.new()
 var flakes
+var engine_bank=[]
+var voice=-1
+var gnats
 var hail
 var light
 
@@ -46,6 +49,11 @@ func tone_pitch(hz,end,length,gain):
  player.play()
 
 func _ready():
+ gnats=particles(33,Vector3(.021,.012,.014),Color(.13,.12,.085,.74),Vector3(0,.06,0),3.)
+ gnats.emission_box_extents=Vector3(6,.7,6)
+ gnats.initial_velocity_min=.3
+ gnats.initial_velocity_max=1.6
+ gnats.spread=165
  flakes=particles(1600,Vector3.ONE*.045,Color(.95,.97,1,.79),Vector3(.35,-2.4,0),3.)
  hail=particles(590,Vector3.ONE*.035,Color(.9,.96,1,.76),Vector3(1,-27,0),1.2)
  rain=particles(1100,Vector3(.009,.28,.009),Color(.71,.85,.9,.23),Vector3(-3,-32,0),1.2)
@@ -58,17 +66,27 @@ func _ready():
  sparks.initial_velocity_max=6
  sparks.one_shot=true
  sparks.emitting=false
- var wave=AudioStreamWAV.new()
- var bytes=PackedByteArray()
- bytes.resize(1600)
- for i in 800:bytes.encode_s16(i*2,int(7000*sin(i*TAU/400)+2200*sin(i*TAU/200)))
- wave.format=AudioStreamWAV.FORMAT_16_BITS
- wave.mix_rate=16000
- wave.data=bytes
- wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
- wave.loop_end=800
+ # Seamless firing pulses with exhaust harmonics and a load-dependent shift.
+ for cylinders in [4,6,8,10,12,3,2]:
+  var stream=AudioStreamWAV.new()
+  var pcm=PackedByteArray()
+  pcm.resize(32000)
+  for i in 16000:
+   var angle=i*TAU/16000.
+   var phase=angle*cylinders*9+sin(angle*9)*.24
+   var cycle=0.
+   for h in range(1,11):
+    cycle+=sin(h*phase+.31*sin(phase*.5))*pow(float(h),-.82)
+   var intake=sin(angle*18)*.5+.32*sin(phase*2+2.*sin(angle*9))
+   pcm.encode_s16(i*2,roundi(13700*tanh(cycle+intake)))
+  stream.format=AudioStreamWAV.FORMAT_16_BITS
+  stream.mix_rate=16000
+  stream.data=pcm
+  stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+  stream.loop_end=16000
+  engine_bank.append(stream)
  add_child(engine)
- engine.stream=wave
+ engine.stream=engine_bank[0]
  engine.play()
  engine.volume_db=-80
 
@@ -85,7 +103,26 @@ func tick(game,dt):
  hail.visible=outdoors and c.index==24
  flakes.visible=outdoors and c.rain>.025 and ice>.02
  flakes.mesh.material.albedo_color=Color(.95,.97,1.,ice*c.rain)
+ gnats.visible=outdoors and game.p.distance_to(Vector2(1510,365))<230 and game.altitude<2 and c.rain<.2
  dust.visible=outdoors and c.daylight>.6 and c.rain<.01 and game.ride<0
- engine.volume_db=-80 if game.ride<0 else -21
- engine.pitch_scale=.85+abs(game.speed)*.054
+ if game.ride<0:
+  engine.volume_db=-80
+ else:
+  var id=game.factory.selected[game.ride]
+  var source=[0,5,2,6][game.ride]
+  if game.ride==0:
+   var kind=game.factory.motors.cars[id][1]
+   source=[0,1,2,3,1,2,4,4,1,2][kind]
+   if id in [12,25,60,62]:source=1
+  if source!=voice:
+   voice=source
+   engine.stream=engine_bank[source]
+   engine.play()
+  var throttle=float(Input.is_key_pressed(KEY_W))
+  var ratio=abs(game.speed)/game.factory.stats(game.ride,id)[0]
+  var rpm=ratio*5.7
+  if game.ride<2:rpm-=floorf(rpm)*.68
+  else:rpm=ratio*2.1
+  engine.volume_db=-24+throttle*5+minf(4.,rpm)
+  engine.pitch_scale=lerpf(engine.pitch_scale,.79+rpm*1.23+throttle*.32,1.-exp(-dt*8))
  if c.flash>.0 and c.flash>=.14-dt*.5:tone_pitch(84,23,4,.39)

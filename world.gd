@@ -1,5 +1,6 @@
 extends Node3D
 var data=preload("res://data.json").data
+var coast=preload("res://coast.gd").new()
 var harbor:Node3D
 var atlas=preload("res://terrain/atlas.json").data
 var HUBS=[]
@@ -34,7 +35,7 @@ func _ready():
  sky.set_shader_parameter("clouds",preload("res://art/sky.png"))
  env.sky.sky_material=sky
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
- env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
+ env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
  env.tonemap_exposure=.79
  env.ambient_light_color=Color("a1b8ce")
  env.ambient_light_energy=.105
@@ -94,6 +95,10 @@ func sample_grid(x,z):
  return heights[z*GRID+x]
 
 func level(p:Vector2)->float:
+ if coast.bridge(p):return 12.03
+ return floor_at(p)
+
+func floor_at(p:Vector2)->float:
  for pier in piers:
   if pier[1].has_point(p):return 1.2
  var v=(p-MID+Vector2.ONE*HALF)/4.
@@ -153,6 +158,10 @@ func terrain():
  m.shader=preload("res://land.gdshader")
  m.set_shader_parameter("roads",roads)
  m.set_shader_parameter("meadow",preload("res://art/heath.png"))
+ for layer in ["ground037","rock023"]:
+  for suffix in ["alb_ht","nrm_rgh"]:
+   var id=layer+"_"+suffix
+   m.set_shader_parameter(id,load("res://art/"+id+".png"))
  textures(4096 if "--4k" in OS.get_cmdline_user_args() else 2048)
  var indices=PackedInt32Array()
  for z in 128:
@@ -202,7 +211,13 @@ func placement(q):
  return Vector3(q.x,level(center+q),q.y)
 func allowed(p:Vector2,boat=false,vehicle=false)->bool:
  if maxf(abs(p.x),abs(p.y+1240))>4200:return false
- if boat:return level(p)<-.2
+ if boat:
+  if coast.bridge(p):
+   var pier_x=112+clampi(roundi((p.x-112)/48),0,16)*48
+   if abs(p.x-pier_x)<2 and minf(abs(p.y+600),abs(p.y+1560))>2.2:return false
+  return floor_at(p)<-.2
+ if coast.solid(p):return false
+ if coast.bridge(p) and minf(abs(p.y+600),abs(p.y+1560))>5.62:return false
  if level(p)<0 or buildings.solid(p,vehicle):return false
  var key=Vector2i((p/8).floor())
  for x in range(-1,2):
@@ -242,9 +257,9 @@ func forest(rng):
  for j in 46500:
   var q=MID+Vector2(rng.randf_range(-2010,2010),rng.randf_range(-2010,2010))
   b=int(data.regions[district(q)].biome)
-  if road(q)<7 or buildings.near_lot(q,3.) or q.distance_to(Vector2(0,526))<51:continue
+  if coast.reserve(q) or road(q)<7 or buildings.near_lot(q,3.) or q.distance_to(Vector2(0,526))<51:continue
   var y=level(q)
-  if y<.4:continue
+  if y<.4 or (q.y>-1880 and y<30):continue
   var h=rng.randf_range(7,19)
   var stone=rng.randf()<[.15,.41,.94,.18,.19,.84,.53,.78][b] or y<4
   var key=Vector2i(((center+q)/8).floor())
@@ -326,6 +341,7 @@ func build():
   lights.append(lamp)
  buildings.build(self)
  streets.build(self)
+ coast.build(self)
  for i in 9:
   var spot=Vector2(-5.36,539) if i==0 else buildings.front_door(buildings.nearest_home(HUBS[i]),1.7)
   resident(spot,i,data.exchanges[i][0])
@@ -346,7 +362,7 @@ func resident(spot,index,title):
  return actor
 
 func wave(q,t):
- var depth=maxf(0,-level(q))
+ var depth=maxf(0,-floor_at(q))
  var factor=smoothstep(0,7,depth)
  return swell*(.64*sin(.113*q.x+.17*q.y+1.41*t)+.32*cos(.14*q.x-.26*q.y+1.72*t)+.145*sin(.52*q.x+.38*q.y-2.54*t))*(.29+.71*factor)
 
@@ -360,16 +376,21 @@ func update_water(q,t):
  plants[-1].set_shader_parameter("center",q)
 
 func build_piers():
- for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.UP,Vector2.RIGHT]:
-  var distance=1170.
-  while distance<2040 and level(MID+direction*distance)>1.2:distance+=.5
-  var q=MID+direction*(distance+8)
-  if direction==Vector2.DOWN:q=Vector2(0,562)
+ for loc in [Vector2(0,500),Vector2(1510,365),Vector2(1190,-350),Vector2(-1400,-300)]:
+  var direction=Vector2.DOWN
+  var q=loc
+  while floor_at(q)>1.2:q.y+=.5
+  q.y+=10.
   var extent=Vector2(2.55,12.5) if direction.x==0 else Vector2(12.5,2.55)
   var pier=model(harbor,"dock",Vector3(q.x,0,q.y))
   pier.rotation.y=atan2(direction.x,direction.y)
   var title=data.regions[district(q)].name.to_upper()
-  for label in pier.find_children("*","Label3D",true,false):label.text=title
+  for label in pier.find_children("*","Label3D",true,false):
+   label.text=title
+   label.pixel_size*=.36
+   label.position.x+=2.26
+   label.position.y+=.72
+   label.visibility_range_end=32
   piers.append([q,Rect2(q-extent,extent*2),direction])
   for side in [-1,1]:
    var bulb=OmniLight3D.new()

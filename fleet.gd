@@ -3,8 +3,9 @@ const CAR=["Ridge wagon","Estuary coupe","Tern pickup","Jetty van","Gull cabrio"
 const BIKE=["Kestrel roadster","Crag scrambler","Heron tourer","Beacon cruiser","Pine trail","Bolt racer","Marsh courier","Wind scout","Ridge patrol","Auk classic"]
 const TRIM=["Coast","Sport","Range","Alpine","Expedition"]
 const BOAT=["Skiff","Launch","Speedboat","Fishing cutter","Harbor tug","Cabin cruiser","Pilot boat","Car ferry","Cargo ship","Ocean liner"]
-const AIR=["Kite scout","Gannet rescue"]
-const COUNT=[50,50,10,2]
+var motors=preload("res://motors.gd").new()
+const AIR=["Kite scout","Gannet rescue","Pacific Twin","Falcon Jet"]
+const COUNT=[122,50,10,4]
 const PAINT=["345957","ab3928","e3bb65","708693","bdc6b2","72433a","c68643","375470","587852","bfab86"]
 const GLASS="193849"
 const DETAIL="212b31"
@@ -15,6 +16,33 @@ var finish=StandardMaterial3D.new()
 var rotor
 var tail
 var npc_mesh={}
+var rims={}
+func rim_mesh(id):
+ var style=id%5
+ if rims.has(style):return rims[style]
+ var b=BUILD.new()
+ var spokes=5+style
+ for j in 20:
+  var a=j*TAU/20.
+  var r=Vector3(0,.302,0).rotated(Vector3.RIGHT,a)
+  b.box(r,Vector3(.034,.026,.099),METAL,Vector3(a,0,0))
+ for j in spokes:
+  var a=j*TAU/spokes
+  var r=Vector3(0,.171,0).rotated(Vector3.RIGHT,a)
+  b.box(r,Vector3(.034,.265,.034),["cdd4db","bc9156","95aab4","77766e","e9e3de"][style],Vector3(a+.13,0,0))
+  b.box(r*.39,Vector3(.045,.035,.035),"c5c1b9",Vector3(a,0,0))
+ b.box(Vector3.ZERO,Vector3(.058,.115,.115),"626870")
+ rims[style]=b.finish(finish)
+ return rims[style]
+
+func detail_wheels(root,id,tires):
+ for x in [-.965,.965]:
+  for z in [-1.38,1.38]:
+   var wheel=mount(root,tires)
+   wheel.position=Vector3(x,.46,z)
+   wheel.rotation.z=PI*.5
+   var rim=mount(root,rim_mesh(id))
+   rim.position=wheel.position+Vector3(signf(x)*.143,0,0)
 
 func _init():
  finish.vertex_color_use_as_albedo=true
@@ -22,6 +50,7 @@ func _init():
  finish.metallic=.21
 
 func title(k,i):
+ if k==0:return motors.cars[i][0]
  if k==2:return BOAT[i]
  if k==3:return AIR[i]
  return (CAR if k==0 else BIKE)[i%10]+" · "+TRIM[i/10]
@@ -30,10 +59,11 @@ func stats(k,i):
  var j=i%10
  var tune=i/10
  if k==0:
-  return [[43,57,41,36,53,47,32,29,46,38][j]+[0,6,2,1,-2][tune],15.-j*.31+tune*.57,1.42-.027*j+.045*tune]
+  return motors.cars[i][3]
  if k==1:
   return [[53,46,51,47,44,69,43,50,56,42][j]+[0,5,2,-1,-3][tune],19.+tune*.35-j*.2,1.87-.024*j+tune*.053]
  if k==2:return [[18,23,37,17,12,29,24,14,11,16][j],10.-j*.84,1.22-j*.103]
+ if i>=2:return [94. if i==2 else 145.,12.+i,1.14]
  return [66.-i*9.,13.-i*2.,1.5-i*.23]
 
 func mount(parent,mesh):
@@ -60,6 +90,9 @@ func create(game,k,i):
    mount(root,car_body(i))
    game.wheels[0]=preload("res://wheels.gd").new()
    game.wheels[0].attach(root,false)
+   for group in game.wheels[0].groups:
+    var rim=mount(group[1],rim_mesh(i))
+    rim.position.x=signf(group[0].position.x)*.164
   1:
    var tank=root.get_child(36)
    var mat=StandardMaterial3D.new()
@@ -89,41 +122,84 @@ func create(game,k,i):
    game.rider.fit(game.world)
    game.rider.visible=false
   2:boat(root,j,color)
-  3:helicopter(root,i)
+  3:
+   if i<2:helicopter(root,i)
+   else:motors.airplane(root,i,self)
  return root
 
 func car_body(i):
  if npc_mesh.has(i):return npc_mesh[i]
  var b=BUILD.new()
- var j=i%10
- var trim=i/10
- var paint=PAINT[(j+trim*3)%10]
- var h=[.88,.5,.83,1.26,.42,.72,.88,1.46,.62,1.04][j]+[0.,-.052,.025,.08,.12][trim]
- var back=[1.8,1.09,.28,1.97,.82,1.7,.17,1.94,1.23,1.88][j]
- var length=2.11+.034*trim
- b.box(Vector3(0,.78,0),Vector3(1.93,.74,length*2),paint)
- b.box(Vector3(0,1.12,-1.68),Vector3(1.94,.15,.87),paint,Vector3(.085,0,0))
- b.box(Vector3(0,1.14+h*.5,(back-.88)*.5),Vector3(1.76,h,back+.88),GLASS)
- b.box(Vector3(0,1.14+h*.5,-1.04),Vector3(1.76,h+.064,.35),GLASS,Vector3(.31,0,0))
- if j!=4:b.box(Vector3(0,1.15+h,(back-.89)*.5),Vector3(1.85,.096,back+1.15),paint)
- if j in [3,7,9]:b.box(Vector3(0,1.15+h*.5,1.04),Vector3(1.85,h,1.84),paint)
+ var k=motors.cars[i][1]
+ if k>=8:
+  motors.heavy(b,k)
+  npc_mesh[i]=b.finish(finish)
+  return npc_mesh[i]
+ var paint=["099aa3","ffd33b","ed4731","ecebe4","407fcb","952542","343644","79bf57","ec812c","b4c7d7"][(i*7+i/6)%10]
+ if k in [3,7]:paint=["ed4d22","21a5dc","fcb628","a7d824","e63946"][i%5]
+ var h=[1.54,1.48,1.33,1.19,1.86,1.78,1.59,1.22][k]+sin(i)*.035
+ var length=[2.04,2.28,2.22,2.29,2.47,2.55,2.61,2.39][k]+.042*cos(i)
+ var nose=[.94,1.,.92,.78,1.12,1.13,1.04,.81][k]
+ var rear=[.82,.62,.48,.51,.86,.16,.65,.46][k]
+ var width=.98+.02*sin(i*.45)
+ # Tapered cross sections, painted sills, roof, glass and rocker panels.
+ var prev=[]
+ for section in [[-1.,.83,.86],[-.85,.96,.93],[-.62,1.,1.],[-.45,1.,1.04],[.47,1.,1.06],[.8,.99,1.08],[1.,.94,1.]]:
+  var z=section[0]*length
+  var w=section[1]*width
+  var y=nose*section[2]
+  var ring=[]
+  for point in [[-.84,.32],[-1.,.52],[-1.,y-.12],[-.87,y],[0.,y+.032],[.87,y],[1.,y-.12],[1.,.52],[.84,.32]]:
+   ring.append(Vector3(point[0]*w,point[1],z))
+  if prev:
+   for j in range(8):
+    var normal=(ring[j]-prev[j]).cross(prev[j+1]-prev[j]).normalized()
+    for vertex in [prev[j],prev[j+1],ring[j],ring[j],prev[j+1],ring[j+1]]:
+     b.st.set_color(Color(paint))
+     b.st.set_normal(normal)
+     b.st.add_vertex(vertex)
+  prev=ring
+ b.box(Vector3(0,.52,0),Vector3(1.65,.4,length*2),paint)
+ b.box(Vector3(0,(h+nose)*.5,(rear-.18)*length*.5),Vector3(1.67,h-nose,length*(rear+.18)),GLASS)
+ b.box(Vector3(0,h,(rear-.18)*length*.5),Vector3(1.67,.074,length*(rear+.19)),paint)
  for side in [-1,1]:
-  for post in [-1.04,back*.55,back]:
-   b.box(Vector3(.887*side,1.13+h*.5,post),Vector3(.086,h,.101),paint,Vector3(.31 if post<0 else 0,0,0))
-  b.box(Vector3(side*1.019,1.26,-.84),Vector3(.23,.16,.21),DETAIL)
-  b.box(Vector3(side*.698,.88,-length-.03),Vector3(.41,.18,.081),"ffdc98")
-  b.box(Vector3(side*.79,.81,length+.03),Vector3(.23,.38,.085),"ce2a1d")
-  b.box(Vector3(0,.49,side*(length+.05)),Vector3(2.02,.15,.16),METAL)
-  b.box(Vector3(.975*side,.64,0),Vector3(.05,.075,length*2),DETAIL)
-  if j in [2,6]:b.box(Vector3(side*.91,1.32,1.22),Vector3(.14,.34,1.83),paint)
-  if trim==1:b.box(Vector3(side*.36,1.21,-1.64),Vector3(.14,.05,.79),DETAIL)
-  if trim==2:b.box(Vector3(side*.985,1.04,.1),Vector3(.044,.126,3.82),"ebcc89")
-  if trim==3:b.box(Vector3(side*.66,1.31+h,.23),Vector3(.082,.19,2.42),DETAIL)
- for bar in 6:b.box(Vector3(0,.665+bar*.062,-length-.04),Vector3(.96,.036,.06),DETAIL)
- b.box(Vector3(0,.77,length+.04),Vector3(.5,.17,.04),"eee6cf")
- if j==8:b.box(Vector3(0,1.32+h,0),Vector3(.45,.23,.23),"ffac32")
- if trim==4:b.box(Vector3(0,1.42+h,-.13),Vector3(1.35,.39,1.25),"6c6a58")
- if trim==1:b.box(Vector3(0,1.29,1.99),Vector3(1.98,.085,.32),DETAIL)
+  var edge=-.18*length if side<0 else rear*length
+  var sweep=.55 if side<0 else minf(.39,length-edge)
+  var slope=-side*atan2(sweep,h-nose)
+  var pane=Vector3(0,(h+nose)*.5,edge+side*sweep*.5)
+  var pane_len=Vector2(sweep,h-nose).length()
+  b.box(pane,Vector3(1.65,pane_len,.083),GLASS,Vector3(slope,0,0))
+  for sign_x in [-1,1]:
+   b.box(pane+Vector3(.835*sign_x,0,0),Vector3(.072,pane_len,.096),paint,Vector3(slope,0,0))
+  b.box(Vector3(.84*side,(h+nose)*.5,.29),Vector3(.043,h-nose,.084),DETAIL)
+  b.box(Vector3(1.02*side,nose+.12,-.68),Vector3(.24,.115,.24),paint)
+  b.box(Vector3(.955*side,.39,0),Vector3(.072,.083,2.06),DETAIL)
+  b.box(Vector3(side*.985,nose-.096,.35),Vector3(.04,.043,.22),METAL)
+  for axle in [-1.38,1.38]:
+   for segment in 12:
+    var theta=PI*(segment+.5)/12.
+    var arch=Vector3(side*.994,.46+.499*sin(theta),axle+.5*cos(theta))
+    b.box(arch,Vector3(.115,.052,.144),paint,Vector3(PI*.5-theta,0,0))
+  if k in [3,7]:
+   b.box(Vector3(.994*side,.63,.54),Vector3(.073,.257,.57),DETAIL,Vector3(.22,0,0))
+   b.box(Vector3(side*.966,.42,0),Vector3(.12,.083,2.13),paint)
+  if k==6:
+   b.box(Vector3(.984*side,nose-.18,0),Vector3(.033,.026,length*1.68),METAL)
+  b.box(Vector3(.83*side,.54,-length+.09),Vector3(.22,.37,.3),paint)
+  b.box(Vector3(.69*side,.452,-length-.084),Vector3(.31,.175,.067),DETAIL)
+  b.box(Vector3(.57*side,.412,length+.099),Vector3(.31,.107,.091),DETAIL)
+  for j in 3:
+   b.box(Vector3((.52+j*.125)*side,nose*.824,-length-.125),Vector3(.089,.052,.023),"ffffef")
+  b.box(Vector3(0,.289,side*length),Vector3(1.88,.059,.23),DETAIL)
+  var edge_height=nose*(.86 if side<0 else 1.)
+  b.box(Vector3(0,(edge_height+.28)*.5,side*length),Vector3(1.74,edge_height-.27,.12),paint)
+  b.box(Vector3(side*.644,nose*.78,-length-.075),Vector3(.44,.094,.091),"ffedc8")
+  b.box(Vector3(side*.6,nose*.82,length+.071),Vector3(.59,.095,.086),"ff2721")
+  b.box(Vector3(.63*side,.39,length+.06),Vector3(.21,.1,.19),METAL)
+  if k in [3,7]:b.box(Vector3(side*.65,nose+.19,length-.29),Vector3(.068,.31,.12),DETAIL)
+ for j in 5:b.box(Vector3(0,.42+.05*j,-length-.076),Vector3(.75,.033,.05),DETAIL)
+ if k in [3,7]:b.box(Vector3(0,nose+.35,length-.29),Vector3(1.87,.069,.28),DETAIL)
+ b.box(Vector3(0,.56,length+.09),Vector3(.44,.14,.04),"fffce9")
  npc_mesh[i]=b.finish(finish)
  return npc_mesh[i]
 

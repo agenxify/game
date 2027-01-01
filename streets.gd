@@ -87,7 +87,7 @@ func build(w):
  var sail=b.finish(street_material)
  for i in 11:
   var q=Vector2(-860+72*i,-1510+92*sin(i*.46))
-  if w.road(q)<25 or w.buildings.near_lot(q,22):continue
+  if w.level(q)<5 or w.coast.reserve(q) or w.road(q)<25 or w.buildings.near_lot(q,22):continue
   var tower=place(mast,q,.39)
   tower.visibility_range_end=1510
   block(q,.94)

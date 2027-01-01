@@ -32,13 +32,18 @@ func _draw():
   draw_line(pixel(pier[0]),tip,Color("bddcef"),2.)
   draw_rect(Rect2(tip-Vector2.ONE*3,Vector2.ONE*6),Color("bddcef"))
  for vehicle in game.fleet:draw_circle(pixel(game.location(vehicle)),3,Color.CORAL)
+ var pois=[Vector2(-14,496),Vector2(17,496),Vector2(19,454),Vector2(-1318,-304),Vector2(1362,-534),Vector2(-1200,-1740),Vector2(0,541)]
+ for i in pois.size():
+  var dot=pixel(pois[i])
+  draw_circle(dot,3,Color("62ecd6"))
+  draw_string(font,Vector2(42,461+i*26),str(i+1)+"    "+["Mirage Motors","Pacific Arms","Police","West terminal","East terminal","Military","South Beach"][i],0,-1,16,Color("62ecd6"))
  var here=pixel(game.p).clamp(Vector2(275,12),Vector2(1005,708))
  draw_circle(here,7,Color.WHITE,false,2)
  draw_line(here,here+game.forward()*14,Color.WHITE,2,true)
  if game.waypoint!=null:
   draw_dashed_line(here,pixel(game.waypoint),Color.ORANGE,1.5)
   draw_circle(pixel(game.waypoint),10,Color.ORANGE,false,2)
- draw_string(font,Vector2(42,206),"GREY ROCK",0,-1,28)
+ draw_string(font,Vector2(42,206),"SOLANA",0,-1,28)
  for i in 4:
   draw_string(font,Vector2(42,276+39*i),["North up","Click to set bearing","Right click to clear","M    Return"][i],0,-1,18)
  for i in 5:
@@ -46,6 +51,10 @@ func _draw():
 
 func _gui_input(event):
  if event is InputEventMouseButton and event.pressed:
-  if event.button_index==MOUSE_BUTTON_LEFT:game.waypoint=game.world.MID+(event.position-CENTER)/SCALE
+  if event.button_index==MOUSE_BUTTON_LEFT:
+   var index=floori((event.position.y-441)/26.)
+   if event.position.x<255 and index>=0 and index<7:
+    game.waypoint=[Vector2(-14,496),Vector2(17,496),Vector2(19,454),Vector2(-1318,-304),Vector2(1362,-534),Vector2(-1200,-1740),Vector2(0,541)][index]
+   else:game.waypoint=game.world.MID+(event.position-CENTER)/SCALE
   if event.button_index==MOUSE_BUTTON_RIGHT:game.waypoint=null
   queue_redraw()

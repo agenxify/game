@@ -56,7 +56,7 @@ func build(world):
   interior.mesh=rooms[k].mesh
   interior.visibility_range_end=58
   if i%27==0:
-   var title=["Rowan","Ada","Beau","Kim","Ari","Riley","Sunny","Dale","Alma","Lee","Olive","Mateo","Rosa","Jay","Hana","Bess","Blair","Tao","Rae","Isa","Nina","Pablo","Maya","Leo"][i/27]
+   var title=["Rowan","Ada","Beau","Kim","Ari","Riley","Sunny","Dale","Alma","Lee","Olive","Mateo","Rosa","Jay","Hana","Bess","Blair","Tao","Rae","Isa","Nina","Pablo","Maya","Leo"][(i/27)%24]
    var person=w.resident(front_door(lot,2.3),i/27+1,title)
    residents.append([lot,person])
  mask=ImageTexture.create_from_image(image)
@@ -74,7 +74,7 @@ func make_house(k,r,variant):
  var z=r.y
  var shop=k in [2,3,4,5,7]
  var h=4.15 if shop else 3.18
- var color=WALLS[(k+2*variant)%8]
+ var color=["e1ece7","efd5bd","e0e2dc","9bb7b6"][variant]
  var trim="f0dec3"
  var wood="5e4533"
  var roof=["394345","72412f","41585c","534339"][variant]
@@ -202,6 +202,7 @@ func routines(game,dt):
  for row in residents:
   var lot=row[0]
   var actor=row[1]
+  if actor.get_meta("down",false) or actor.get_meta("fleeing",false):continue
   var p=game.location(actor)
   var distance=game.p.distance_to(p)
   if actor==w.crew and distance<5:continue

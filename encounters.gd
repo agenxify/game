@@ -25,6 +25,9 @@ func speak():
  game.say((words[0] if beat%2 else "You")+"    /    "+line,duration-.12)
 
 func tick(dt):
+ if actor.get_meta("down",false):
+  beat=-1
+  return
  var t=game.clock
  var diff=game.p-game.location(actor)
  var d=diff.length()

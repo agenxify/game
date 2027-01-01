@@ -17,7 +17,7 @@ const PRESETS=[
  ["Hail",1,.75,.9,4,.004,1],["Thaw",.29,.19,.08,10,.0016,0],
  ["Heatwave",.04,.28,0,36,.0011,0],["Spring mist",.45,.12,.09,13,.005,0]]
 var index=0
-var hour=8.4
+var hour=9.4
 var remaining=105.
 var snow=0.
 var wet=0.
@@ -85,9 +85,9 @@ func tick(game,dt):
  light.light_energy=(.105*night+1.04*(1.-.26*snow)*daylight*smoothstep(.0,.34,sun.y))*(1.-clouds*.84)+flash*11.
  var env=world.env
  # Compensate for the extra light returned by fresh snow in full sun.
- env.tonemap_exposure=.79*(1.-.43*snow*daylight*(1.-clouds)*smoothstep(.15,.78,sun.y))
+ env.tonemap_exposure=.72*(1.-.43*snow*daylight*(1.-clouds)*smoothstep(.15,.78,sun.y))
  env.ambient_light_color=Color("71859e").lerp(Color("bcd0df"),daylight)
- env.ambient_light_energy=.024+daylight*(.19-.06*clouds)
+ env.ambient_light_energy=.044+daylight*(.19-.06*clouds)
  env.fog_density=mist
  env.fog_light_color=Color("0a1626").lerp(Color("baceda").lerp(Color("fac391"),dusk*.61),daylight)
  world.swell=.74+wind*1.78

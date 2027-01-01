@@ -19,7 +19,7 @@ func tick(game,dt):
  countdown-=dt
  if countdown>0:return
  countdown=.095
- if game.climate.snow<.02 or game.ride>1:
+ if (game.climate.snow<.02 and game.world.level(game.p)<130.) or game.ride>1:
   if previous!=Vector2.INF:
    mask.fill(Color.BLACK)
    texture.update(mask)
