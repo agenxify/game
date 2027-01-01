@@ -1,0 +1,4 @@
+.godot/
+
+# Full surface banks ship in the release ZIP and can be baked locally.
+terrain/*.bank
