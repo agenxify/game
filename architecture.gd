@@ -276,11 +276,7 @@ func courtyard(style,home,flip):
   for k in range(2):
    var offset=side*(6.+6.7*k)
    b.box(Vector3(offset,.28,5.1),Vector3(4.3,.51,2.05),STONE[style])
-   for j in 8:
-    var a=j*2.4+flip
-    var loc=Vector3(offset+sin(a)*1.61,.84+.15*cos(a*3.),5.1+.55*cos(a))
-    b.box(loc,Vector3(.84,.74,.83),["275c32","598236","456d32"][j%3],Vector3(.25,a,.28))
-    b.box(loc+Vector3.UP*.41,Vector3(.3,.16,.29),"ff7857" if style%2 else "efce5f",Vector3(.09,a,.22))
+   b.box(Vector3(offset,.54,5.1),Vector3(4.05,.04,1.87),"433524")
   b.box(Vector3(side*3.1,.51,6.94),Vector3(.18,.99,.18),"354247")
   b.box(Vector3(side*3.1,1.,6.94),Vector3(.21,.16,.21),"ffd9a2",Vector3.ZERO,.14)
  cache[id]=b.finish(material)

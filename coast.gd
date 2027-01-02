@@ -171,43 +171,31 @@ func stop(q,f):
 
 func beach():
  var b=B.new()
- for j in 21:
-  var w=.32-.006*j+.015*sin(j)
-  for axis in [0.,PI/4.]:
-   b.box(Vector3(.48*sin(j*.14),j*.37+.18,0),Vector3(w,.41,w),"96765a" if j%2 else "72553e",Vector3(0,axis,-.18*cos(j*.14)))
- for j in 17:
-  var a=j*2.4
-  var length=2.4+1.18*sin(j*1.76)
-  var slope=.8+sin(j*3.2)*1.4
-  for side in [-1,1]:
-   for k in 16:
-    var u=k/16.
-    var v=(k+1)/16.
-    var base=Vector3(.16,7.69,0)
-    var root=base+Vector3(0,slope*u+3*u-4*u*u,length*u).rotated(Vector3.UP,a)
-    var end=base+Vector3(0,slope*v+3*v-4*v*v,length*v).rotated(Vector3.UP,a)
-    var spread=.12+.48*sin(u*PI)
-    var tip=root+Vector3(side*spread,-.29-.18*u,.42).rotated(Vector3.UP,a)
-    for pos in [root,end,tip,root,tip,tip+(end-root)*.68]:
-     b.st.set_normal(Vector3(side*.3,1,0).rotated(Vector3.UP,a).normalized())
-     b.st.set_color(Color(["26814b","8caa3f","46752c","689944"][(k/3+j)%4]))
-     b.st.add_vertex(pos)
- palm_material.shader=preload("res://palms.gdshader")
- var palm=b.finish(palm_material)
+ var nursery=preload("res://groves.gd").new()
+ nursery.rng.seed=927
+ palm_material=nursery.material(world,preload("res://art/frond.png"),2)
+ var palm=nursery.palm(palm_material)
  var rng=RandomNumberGenerator.new()
  rng.seed=372
  var trees=[]
+ var tropical=[]
  var flowers=[]
  for j in 21400:
   var q=Vector2(rng.randf_range(-3550,3590),rng.randf_range(-4300,626))
-  if j<1140:q=Vector2(3020,172)+Vector2.from_angle(j)*rng.randf_range(8,205)
+  if j<1140:q=Vector2(3020,172)+Vector2.from_angle(j)*sqrt(rng.randf())*407.
   if j>=1140 and j<1430:q=Vector2(rng.randf_range(-490,490),rng.randf_range(451,535))
   if j<24:q=Vector2(9 if j%2 else -9,540-11*(j/2))
   if reserve(q) or world.level(q)<.6 or world.road(q)<7 or world.buildings.near_lot(q,8.4):continue
   var pos=world.placement(q)
   if j%3==0:
    flowers.append(Transform3D(Basis(Vector3.UP,j),pos))
-  if pos.y>22:continue
+  var island=q.distance_to(Vector2(3020,172))<470
+  if (pos.y>22 and not island) or q.y< -2250:continue
+  if island or (q.y>405 and abs(q.x)>56):
+   for k in 4:
+    var at=q+Vector2.from_angle(j+k*2.4)*(1.6+k*.8)
+    if world.road(at)>7. and world.level(at)>1.4 and world.buildings.near_lot(at,8.)==false:
+     tropical.append(Transform3D(Basis(Vector3.UP,j+k).scaled(Vector3.ONE*(.93+.26*k)),world.placement(at)))
   trees.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3.ONE*rng.randf_range(.73,1.65)),pos))
   world.streets.block(q,.43)
  # Street trees track the road tangents, leaving doors and paving clear.
@@ -228,14 +216,10 @@ func beach():
     var pos=world.placement(q)
     trees.append(Transform3D(Basis(Vector3.UP,j*.71).scaled(Vector3.ONE*rng.randf_range(.94,1.46)),pos))
     world.streets.block(q,.42)
- world.batches(palm,trees,430)
- b=B.new()
- for i in 18:
-  var p=Vector3(cos(i*7.4),.18,sin(i*4.1))
-  b.box(p,Vector3(.028,.42,.028),"496b21")
-  for k in 4:
-   b.box(p+Vector3(.057,.21,0).rotated(Vector3.UP,k*PI/2),Vector3(.09,.06,.09),"ff795c" if i%2 else "ffe9b9")
- world.batches(b.finish(world.buildings.material),flowers,90)
+ world.batches(palm,trees,430,112)
+ world.batches(nursery.floor_plant(palm_material,true),tropical,178,80)
+ var bloom=nursery.material(world,preload("res://art/blossom.png"),6)
+ world.batches(nursery.floor_plant(bloom,true),flowers,110,80)
  b=B.new()
  for j in 10:
   var phi=TAU*j/10.

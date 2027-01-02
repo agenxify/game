@@ -108,7 +108,9 @@ func tick(game,dt):
  for material in [world.land,world.buildings.material]+world.plants:
   material.set_shader_parameter("snow",snow)
   material.set_shader_parameter("wet",wet)
- for plant in world.plants:plant.set_shader_parameter("wind",wind)
+ for plant in world.plants:
+  plant.set_shader_parameter("wind",wind)
+  plant.set_shader_parameter("daylight",daylight)
  for lamp in world.lights:
   lamp.visible=night>.02
   lamp.light_energy=night*3.9

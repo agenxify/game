@@ -8,6 +8,12 @@ Extract the archive. Open Godot's Project Manager, import the extracted `project
 
 If you already have a complete **Solana Coast** or **Island Roads 4K** project, you can use the smaller update ZIP instead. Make a copy of the old folder. Close Godot and merge the contents of the update into that copy beside `project.godot`, allowing file replacements. Keep the 18 existing `terrain/*.bank` files. Open the copy in Godot. Solana Coast uses its own save, shared across its versions.
 
+## Vegetation
+
+Look for arching palms at South Beach and on Isla Flora, flowering beds by shop entrances, and pale deciduous trunks mixed with dark firs inland. The northern ridges collect snow on exposed boughs. Ground ferns and shrubs grow in clusters away from roads and buildings.
+
+The game builds the trees from shared meshes in `groves.gd`. Distant forest cells use simpler silhouettes. The original cutout textures are included. To regenerate them, run `python3 tools/botany.py` with Pillow installed.
+
 ## Driving and lighting
 
 The performance update keeps the 100 civilian models in rotation, with up to 26 roaming pedestrians around the player. They follow sidewalks or walk in open areas and keep a buffer from vehicle lanes, even while fleeing. Named residents, shop staff and police are separate. Pursuing officers can enter traffic. All traffic routes remain active during the day. Distant cars advance in batches and nearby vehicles update every physics tick.

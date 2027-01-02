@@ -17,6 +17,31 @@ func skid(grip,brake,aid):
   peak=maxf(peak,m.slide)
  return Vector2(peak,m.slide)
 
+var counts=[0,0,0,0,0,0,0]
+var alpine=0
+var island=0
+var bad=0
+func inspect_planting(mesh,transforms,w):
+ var mat=mesh.surface_get_material(0)
+ if not mat is ShaderMaterial or mat.shader!=preload("res://canopy.gdshader"):return
+ var species=mat.get_shader_parameter("species")
+ counts[species]+=transforms.size()
+ if species>2:return
+ for tr in transforms:
+  var p=tr.origin
+  var q=Vector2(p.x,p.z)
+  if w.road(q)<6. or absf(w.level(q)-p.y)>.1:bad+=1
+  if species==0 and p.y>285:alpine+=1
+  if q.distance_to(Vector2(3020,172))<420:
+   if species==2:island+=1
+   if species==0:bad+=1
+
+func check_groves():
+ check(bad==0,"Misplaced plant roots %d"%bad)
+ check(counts.min()>0 and alpine>0 and island>0,"Missing regional vegetation")
+ check(counts[0]==counts[4],"Mismatched evergreen detail levels")
+ print("Regional planting ",counts,". High firs ",alpine,", island palms and fronds ",island,", misplaced roots ",bad)
+
 func run():
  var test=preload("res://chassis.gd").new()
  for i in 30:test.step(1./60.,14.,5.,.5,false,1.,1.5,2)
@@ -30,12 +55,14 @@ func run():
   check(slide.x>2.*free.x and slide.y<.02 and slide.y<unassisted.y,"Handbrake and countersteer")
   print("Grip ",grip," peak rear slip ",slide.x," recovered ",slide.y)
  var game=load("res://main.tscn").instantiate()
+ game.get_node("World").scattering.connect(inspect_planting.bind(game.get_node("World")))
  root.add_child(game)
  await process_frame
  game.begin()
  game.set_physics_process(false)
  game.set_process(false)
  var w=game.world
+ check_groves()
  if "--4k" in OS.get_cmdline_user_args():
   check(w.texture_size==4096,"4K terrain selection")
   for key in ["color_maps","relief_maps"]:

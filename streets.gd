@@ -36,15 +36,14 @@ func build(w):
  b=PARTS.new()
  b.box(Vector3(0,.27,0),Vector3(1.39,.51,1.39),"98694a")
  b.box(Vector3(0,.51,0),Vector3(1.47,.12,1.47),"374342")
- var rng=RandomNumberGenerator.new()
- rng.seed=385
- for i in 90:
-  var a=rng.randf_range(-PI,PI)
-  var d=rng.randf_range(0.,.59)
-  b.box(Vector3(sin(a)*d,.72+(.6-d)*.63,cos(a)*d),Vector3(.09,.56,.115),["546723","63813e","92a45b","879339"][i%4],Vector3(cos(a)*d*1.5,a,sin(a)*d*1.5))
-  if i%5==0:b.box(Vector3(sin(a)*d,1.02+(.6-d)*.63,cos(a)*d),Vector3(.12,.1,.12),"ffd357" if i%2 else "bc5453")
+ var beds=[]
  var planter=b.finish(street_material)
  for lot in w.buildings.lots:
+  for sign_x in [-1,1]:
+   for j in 6:
+    var x=sign_x*(6.+6.7*(j/3)+(j%3-1)*1.24)*lot.half.x/16.
+    var loc=lot.node.to_global(Vector3(x,.57,lot.half.y+5.1))
+    beds.append(Transform3D(Basis(Vector3.UP,j+lot.angle).scaled(Vector3.ONE*(.93+.17*sin(j+lot.number))),loc))
   var toward=Vector2.DOWN.rotated(-lot.angle)
   var side=Vector2.RIGHT.rotated(-lot.angle)
   var midpoint=w.buildings.front_door(lot,1.32)
@@ -53,6 +52,7 @@ func build(w):
     var q=midpoint+side*(lot.half.x-1.1)*sign_x
     if w.road(q)>6:
      place(planter,q,lot.angle)
+     beds.append(Transform3D(Basis.IDENTITY,w.placement(q)+Vector3.UP*.58))
      block(q,.88)
    var seat=midpoint+side*2.94
    if w.road(seat)>6:
@@ -69,11 +69,15 @@ func build(w):
    var q=Vector2(side*7.93,543-j*10.6)
    if w.road(q)<5:continue
    place(planter,q,side*PI*.5)
+   beds.append(Transform3D(Basis.IDENTITY,w.placement(q)+Vector3.UP*.58))
    block(q,.82)
    if j%2==0:
     var seat=q+Vector2.UP*2.43
     place(bench,seat,-side*PI*.5)
     for i in [-1,0,1]:block(seat+Vector2.DOWN*i*.78,.53)
+ var garden=preload("res://groves.gd").new()
+ var blossoms=garden.material(w,preload("res://art/blossom.png"),6)
+ w.batches(garden.floor_plant(blossoms,true),beds,235,96)
  # A line of turbines on the interior ridges.
  b=PARTS.new()
  b.box(Vector3(0,16,0),Vector3(1.31,32,1.21),"e9e6cf")

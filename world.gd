@@ -248,7 +248,10 @@ func allowed(p:Vector2,boat=false,vehicle=false)->bool:
     if p.distance_to(Vector2(v.x,v.z))<v.y:return false
  return true
 
+signal scattering(mesh,transforms)
+
 func scatter(mesh,list):
+ scattering.emit(mesh,list)
  var node=MultiMeshInstance3D.new()
  var mm=MultiMesh.new()
  mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -259,10 +262,10 @@ func scatter(mesh,list):
  harbor.add_child(node)
  return node
 
-func batches(mesh,transforms,distance):
+func batches(mesh,transforms,distance,cell=256.):
  var regions={}
  for instance in transforms:
-  var key=Vector2i(floori(instance.origin.x/256),floori(instance.origin.z/256))
+  var key=Vector2i(floori(instance.origin.x/cell),floori(instance.origin.z/cell))
   if not regions.has(key):regions[key]=[]
   regions[key].append(instance)
  for batch in regions.values():
@@ -271,7 +274,10 @@ func batches(mesh,transforms,distance):
   group.visibility_range_end_margin=48
 
 func forest(rng):
- var trees=[]
+ var ferns=[]
+ var brush=[]
+ var ground_rng=RandomNumberGenerator.new()
+ ground_rng.seed=3421
  var rocks=[]
  var pines=[]
  var shade=[]
@@ -281,11 +287,12 @@ func forest(rng):
  for j in 228000:
   var q=MID+Vector2(rng.randf_range(-3990,3990),rng.randf_range(-3710,3710))
   var y=floor_at(q)
-  if y<6. or road(q)<10. or coast.reserve(q) or buildings.near_lot(q,9.):continue
+  if y<4. or road(q)<10. or coast.reserve(q) or buildings.near_lot(q,9.):continue
   var patch=forest_noise.get_noise_2d(q.x,q.y)
   var barren=q.x>2700 and q.y< -2400 or y>340.
   var urban=q.y> -1900 and q.y<540 and q.x<670 and q.x> -1680
   if patch< -.27 or urban and patch<.14:continue
+  if q.distance_squared_to(Vector2(3020,172))<470.*470. and j%4!=0:continue
   var stone=barren or rng.randf()<.094
   if stone and rng.randf()<.37:continue
   var h=rng.randf_range(8.,21.)*(1.+patch*.38)
@@ -294,20 +301,23 @@ func forest(rng):
   obstacles[key].append(Vector3(q.x,h*.114 if stone else .024*h,q.y))
   if stone:
    rocks.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3(.19,.128,.17)*h),Vector3(q.x,y-.47,q.y)))
-  elif y<110 and (q.y> -2020 or patch>.18):
-   shade.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3.ONE*h*.73),Vector3(q.x,y,q.y)))
   else:
-   pines.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3.ONE*h),Vector3(q.x,y,q.y)))
-   for a in [j,j+PI/2]:trees.append(Transform3D(Basis(Vector3.UP,a).scaled(Vector3.ONE*h),Vector3(q.x,y+h*.44,q.y)))
- preload("res://groves.gd").new().grow(self,pines,shade)
- var pine=QuadMesh.new()
- pine.size=Vector2(.67,1)
- var m=ShaderMaterial.new()
- m.shader=preload("res://foliage.gdshader")
- m.set_shader_parameter("pine",preload("res://art/spruce.png"))
- plants.append(m)
- pine.material=m
- batches(pine,trees,1050)
+   var tropical=q.distance_squared_to(Vector2(3020,172))<510.*510.
+   var hardwood=tropical or (y<181. and (urban or q.y>300 or patch+ground_rng.randf_range(-.46,.46)>-.09))
+   var canopy=shade if hardwood else pines
+   var size=h*(.85 if hardwood else 1.)
+   var width=size*ground_rng.randf_range(.76,1.18)
+   canopy.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3(width,size,width)),Vector3(q.x,y,q.y)))
+   if y>247. or urban:continue
+   for k in 5:
+    var loc=q+Vector2.from_angle(ground_rng.randf()*TAU)*ground_rng.randf_range(.9,6.)
+    if road(loc)<6.6 or buildings.near_lot(loc,4.) or coast.reserve(loc):continue
+    var bottom=floor_at(loc)
+    if bottom<2.8 or absf(bottom-y)>3.:continue
+    var group=brush if k==0 else ferns
+    var scale=ground_rng.randf_range(.55,1.5)*(1.43 if k==0 else 1.)
+    group.append(Transform3D(Basis(Vector3.UP,j+k).scaled(Vector3.ONE*scale),Vector3(loc.x,bottom,loc.y)))
+ preload("res://groves.gd").new().grow(self,pines,shade,ferns,brush)
  var stone=SphereMesh.new()
  stone.radial_segments=7
  stone.rings=4
@@ -326,8 +336,8 @@ func meadow(rng):
  for i in 7:
   var dx=rng.randf_range(-.16,.16)
   var dz=rng.randf_range(-.16,.16)
-  var h=rng.randf_range(.12,.43)
-  var side=Vector3(.017,0,0).rotated(Vector3.UP,i*2.4)
+  var h=rng.randf_range(.14,.53)
+  var side=Vector3(.021,0,0).rotated(Vector3.UP,i*2.4)
   var root=Vector3(dx,0,dz)
   var tip=root+Vector3(dx*.66,h,dz*.66)
   for point in [root-side,tip,root+side]:
