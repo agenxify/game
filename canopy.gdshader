@@ -44,7 +44,12 @@ void fragment(){
   if(species==0||species==4)base*=vec3(.94,1.02,.88);
   BACKLIGHT=base*.48;
   float load=texture(grain,UV*vec2(.67,.92)).g;
-  float patch=smoothstep(.14,.64,load*.78+tex.g*.78);
+  // Match the coverage mask across linear and sRGB renderers.
+  float density=tex.g;
+  #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+  density=1.055*pow(max(density,0.),1./2.4)-.055;
+  #endif
+  float patch=smoothstep(.14,.64,load*.78+density*.78);
   coat*=patch*(.47+.56*up)*(.84+.16*UV.x);
  }
  ALBEDO=mix(base*(1.-wet*.19),vec3(.79,.86,.94),smoothstep(.19,.95,coat));
