@@ -16,6 +16,12 @@ func run():
  game.set_physics_process(false)
  game.set_process(false)
  var w=game.world
+ if "--4k" in OS.get_cmdline_user_args():
+  check(w.texture_size==4096,"4K terrain selection")
+  for key in ["color_maps","relief_maps"]:
+   var array=w.land.get_shader_parameter(key)
+   check(array.get_width()==4096 and array.get_layers()==9,"4K map array "+key)
+  print("Terrain arrays ",w.texture_size," px, 4K issues ",issues.size())
  var town=w.buildings
  var c=game.climate
  for lot in town.lots:
@@ -30,6 +36,59 @@ func run():
  for pier in w.piers:
   check(w.allowed(pier[0]),"Deck")
   check(w.allowed(pier[0]+pier[2]*20,true),"Shore")
+ var towers=0
+ var rooms=0
+ var highest=0
+ for lot in town.lots:
+  if not lot.house:
+   towers+=1
+   rooms+=lot.floors*10
+   highest=maxi(highest,lot.floors)
+   check(lot.floors>=5 and lot.levels.size()==lot.floors,"Missing upper floors")
+ print(towers," commercial towers, ",rooms," upper rooms, tallest ",highest," storeys above lobby")
+ var lift=game.interiors
+ for lot in [town.lots[0],town.lots[3],town.lots[5]]:
+  game.land_at(town.front_door(lot,-2.*lot.half.y+1.55))
+  game.action(true)
+  check(lift.marker.visible,"Enter lift")
+  lift.handle(KEY_END)
+  lift.handle(KEY_ENTER)
+  check(lift.storey==lot.floors and lift.allowed(game.p),"Reach top floor")
+  var bounds=lot.levels[-1]
+  var count=2 if lot.house else 5
+  for s in [-1,1]:
+   for i in count:
+    var x=((2*i+1.)/count-1.)*bounds[1].x
+    for step in range(12):
+     var q=lot.q+(bounds[0]+Vector2(x,s*step*.22)).rotated(-lot.angle)
+     check(lift.allowed(q),"Room threshold %d/%d"%[lot.number,i])
+  game.action(true)
+  lift.handle(KEY_HOME)
+  lift.handle(KEY_ENTER)
+  check(lift.storey==0 and w.allowed(game.p),"Return to lobby")
+ var cafe=town.lots[4]
+ game.land_at(cafe.q+Vector2(-cafe.half.x*.52,1.55).rotated(-cafe.angle))
+ lift.tick()
+ check(lift.host.visible and game.action().contains("coffee"),"Staffed cafe")
+ var airport=w.coast.airports
+ check(airport.fleet.size()==48,"Aircraft aprons")
+ for side in 2:
+  var origin=w.coast.AIRFIELDS[side]
+  for x in range(119,228):check(w.allowed(origin+Vector2(x,0)),"Airport aisle")
+  for point in [airport.COUNTER,airport.SECURITY,airport.GATE]:
+   game.land_at(origin+point)
+   game.action(true)
+  check(airport.departure_time>=0,"Complete airport checkpoints")
+  if airport.departure_time>=0:
+   game._process(4.5)
+   game._process(4.6)
+   check(game.p.distance_to(w.coast.AIRFIELDS[1-side]+airport.ENTRY)<.1 and game.playing,"Reach arrivals")
+ for i in [2,3]:
+  game.land_at(w.piers[i][0]+Vector2(0,10))
+  game.action(true)
+  check(game.ride==2 and w.allowed(game.p,true),"Port launch")
+  game.recover()
+ print("Lift, room, flight and port issues ",issues.size())
  var lobby=town.lots[2]
  game.p=town.front_door(lobby,-1.5)
  c.choose(21,true)

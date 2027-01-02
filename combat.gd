@@ -48,9 +48,9 @@ func start(g):
  flash.light_color=Color("ffb649")
  flash.omni_range=5
  flash.visible=false
- for i in 48:
-  var actor=g.world.model(self,"crew%d"%(i%3),Vector3.ZERO)
-  var officer=i>=40
+ for i in 108:
+  var officer=i>=100
+  var actor=g.world.model(self,"crew%d"%(i%3),Vector3.ZERO) if officer else g.world.citizens.person(self,Vector3.ZERO)
   if officer:
    var b=B.new()
    b.box(Vector3(0,1.31,0),Vector3(.53,.54,.36),"172947")
@@ -61,7 +61,7 @@ func start(g):
   actor.set_meta("officer",officer)
   actor.visible=false
   population.append(actor)
- for point in [Vector2(17,451),Vector2(17,457),Vector2(-1207,-1611),Vector2(-1193,-1611),Vector2(-1207,-1869),Vector2(-1193,-1869)]:
+ for point in [Vector2(23,374),Vector2(23,382),Vector2(-2407,-3909),Vector2(-2393,-3909),Vector2(-2407,-4167),Vector2(-2393,-4167)]:
   var guard=g.world.model(self,"crew0",g.world.placement(point))
   var b=B.new()
   b.box(Vector3(0,1.31,0),Vector3(.54,.56,.41),"162942" if point.x>0 else "425433")
@@ -152,7 +152,7 @@ func surface(pos):
  var q=Vector2(pos.x,pos.z)
  var w=game.world
  if pos.y<=maxf(0.,w.floor_at(q)):return true
- if w.coast.bridge(q) and abs(pos.y-11.4)<.7:return true
+ if w.coast.bridge(q) and abs(pos.y-17.4)<.7:return true
  if w.coast.solid(q) and pos.y<w.level(q)+4:return true
  for lot in w.buildings.grid.get(Vector2i((q/40).floor()),[]):
   var d=w.buildings.local(lot,q).abs()-lot.half
@@ -285,14 +285,14 @@ func tick(dt):
    var a=population[i]
    if a.get_meta("down",false):continue
    var officer=a.get_meta("officer")
-   if officer and i-40>=stars+int(danger)*3:
+   if officer and i-100>=stars+int(danger)*3:
     a.visible=false
     continue
    if a.visible and game.location(a).distance_to(game.p)<(105 if officer else 149):continue
    a.visible=false
    for j in 7:
     var q=game.p+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(25 if officer else 37,61 if officer else 129)
-    if not game.world.allowed(q) or (not officer and game.world.road(q)>10):continue
+    if not game.world.allowed(q) or (not officer and game.world.road(q)>11 and not (q.y>490 and abs(q.x)<480)):continue
     a.position=game.world.placement(q)
     a.visible=true
     a.set_meta("heading",rng.randf()*TAU)
@@ -324,7 +324,7 @@ func tick(dt):
     continue
   elif not panic and not a.has_meta("heading"):continue
   var f=delta.normalized() if officer else (-delta.normalized() if panic else Vector2.from_angle(a.get_meta("heading",0.)))
-  if officer and d<16 and game.altitude<4 and game.clock>a.get_meta("attack",0.):
+  if officer and not game.interiors.storey and d<16 and game.altitude<4 and game.clock>a.get_meta("attack",0.):
    var clear=true
    for j in range(1,16):
     if surface((a.position+Vector3.UP*1.6).lerp(game.cam.position,j/16.)):clear=false
@@ -344,6 +344,7 @@ func tick(dt):
    leg.rotation.x=sin(game.clock*(11 if panic or officer else 7)+j*PI)*.32
    leg.position.z=-.93*sin(leg.rotation.x)
    leg.position.y=.93*(1.-cos(leg.rotation.x))
+   if not officer:a.get_node("Torso/Arm%d"%j).rotation.x=-leg.rotation.x*.75
  if life<=0:
   stars=0
   life=100.

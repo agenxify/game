@@ -10,7 +10,8 @@ script = ExtResource("1")
 script = ExtResource("2")
 
 [node name="Camera" type="Camera3D" parent="."]
-far = 2800.0
+far = 6000.0
+near = 0.09
 current = true
 
 [node name="Torch" type="SpotLight3D" parent="Camera"]
@@ -27,5 +28,9 @@ rotation_degrees = Vector3(-19.3,-153.9,0)
 light_color = Color(0.55,0.75,1,1)
 light_energy = 0.95
 shadow_enabled = true
+directional_shadow_max_distance = 235.0
+directional_shadow_blend_splits = true
+shadow_normal_bias = 1.1
+light_angular_distance = 0.42
 
 [node name="UI" type="CanvasLayer" parent="."]

@@ -1,32 +1,35 @@
 extends RefCounted
 
 const B=preload("res://geometry.gd")
-const AIRFIELDS=[Vector2(-1400,-350),Vector2(1280,-580)]
-const BASE=Vector2(-1200,-1740)
-const SPANS=[-600,-1560]
-var signals=[]
+const AIRFIELDS=[Vector2(-2800,-1258),Vector2(2580,-1718)]
+const BASE=Vector2(-2400,-4038)
+const SPANS=[-1758,-3678]
+var wharves=[]
+var signals={}
 var world
 var lamps=[]
-var walls=[]
+var walls={}
 var palm_material=ShaderMaterial.new()
 var light_materials=[]
 var birds=[]
 var fauna=[]
 var parked=[]
 var lampposts=[]
-var towers={}
+var airports=preload("res://airports.gd").new()
 var t=0.
 
 func bridge(q):
- return q.x>=76 and q.x<=934 and minf(abs(q.y+600),abs(q.y+1560))<6.1
+ return q.x>=110 and q.x<=1870 and minf(abs(q.y+1758),abs(q.y+3678))<6.1
 
 func reserve(q):
  for a in AIRFIELDS:
-  if abs(q.x-a.x)<129 and abs(q.y-a.y)<340:return true
+  if abs(q.x-a.x)<345 and abs(q.y-a.y)<1010:return true
+ for dock in wharves:
+  if dock.grow(6.).has_point(q):return true
  return (q-BASE).abs().x<162 and abs(q.y-BASE.y)<178 or bridge(q)
 
 func solid(q):
- for wall in walls:
+ for wall in walls.get(Vector2i((q/64.).floor()),[]):
   if wall.has_point(q):return true
  return false
 
@@ -51,63 +54,61 @@ func sign_at(text,pos,size=.014,yaw=0.):
  world.harbor.add_child(label)
 
 func barrier(origin,x,z,w,d):
- walls.append(Rect2(origin.x+x-w*.5,origin.y+z-d*.5,w,d))
+ var r=Rect2(origin.x+x-w*.5,origin.y+z-d*.5,w,d)
+ var start=Vector2i((r.position/64.).floor())
+ var end=Vector2i((r.end/64.).floor())
+ for i in range(start.x,end.x+1):
+  for j in range(start.y,end.y+1):
+   var key=Vector2i(i,j)
+   if not walls.has(key):walls[key]=[]
+   walls[key].append(r)
 
 func build(w):
  world=w
  var mat=w.buildings.material
  for z in SPANS:
   var b=B.new()
-  b.box(Vector3(505,-.69,0),Vector3(858,1.42,12.6),"4c5762",Vector3.ZERO,.81)
-  for x in range(90,931,10):
-   b.box(Vector3(x,.03,0),Vector3(5,.03,.19),"ffbe45")
+  b.box(Vector3(990,-.69,0),Vector3(1760,1.42,12.6),"434d57",Vector3.ZERO,.81)
+  for x in range(114,1869,10):
+   b.box(Vector3(x,.043,0),Vector3(5,.03,.19),"ffbe45")
   for s in [-1,1]:
-   b.box(Vector3(505,.038,s*4.7),Vector3(858,.03,.2),"fff5e2")
-   b.box(Vector3(505,.45,s*6),Vector3(858,.96,.36),"9aa8aa")
-   for x in range(112,920,48):
-    b.box(Vector3(x,-19,s*4),Vector3(2.6,37,2.1),"637779")
-    b.box(Vector3(x,1,s*6),Vector3(1.8,.08,.38),"5edce1",Vector3.ZERO,.2)
-   for x in [400,640]:
-    b.box(Vector3(x,16,s*5.8),Vector3(2,68,1.7),"e9e1ce")
+   b.box(Vector3(990,.05,s*4.7),Vector3(1760,.03,.19),"fff5e2")
+   b.box(Vector3(990,.31,s*6),Vector3(1760,.62,.36),"a4a9a9")
+   b.box(Vector3(990,1.12,s*6),Vector3(1760,.1,.14),"404e58")
+   b.box(Vector3(990,-1.35,s*6),Vector3(1760,.28,.4),"32777b" if z==SPANS[0] else "bc6739")
+   for x in range(112,1870,6):
+    b.box(Vector3(x,.88,s*6),Vector3(.09,.52,.1),"596a74")
+   for x in range(128,1857,48):
+    b.box(Vector3(x,-31,s*4),Vector3(3.2,61,2.7),"728687")
+    b.box(Vector3(x,-3,s*4),Vector3(4.8,4,3),"879797")
+    b.box(Vector3(x,.99,s*6),Vector3(1.8,.12,.38),"88f7ff",Vector3.ZERO,.14)
+    if s==1:
+     b.box(Vector3(x,4.3,5.76),Vector3(.14,8,.14),"425363")
+     b.box(Vector3(x,8.3,4.29),Vector3(.14,.14,3.1),"425363")
+     b.box(Vector3(x,8.2,2.68),Vector3(.63,.19,1.01),"ffd6ac",Vector3.ZERO,.14)
+     lampposts.append(Vector3(x,26.,z+2.68))
+   for x in [650,990,1330]:
+    var rise=86 if x==990 else 68
+    b.box(Vector3(x,.5*rise-30,s*7.2),Vector3(4.8,rise+60,3.16),"e5dfd7")
+    b.box(Vector3(x,rise+.46,s*7.2),Vector3(1.1,1,.98),"ff392f",Vector3.ZERO,.14)
+    if s==1:
+     for y in [14,rise-8]:
+      b.box(Vector3(x,y,0),Vector3(4,3,13),"e3e1dc")
     for side in [-1,1]:
-     for j in range(1,9):
+     for j in range(1,12):
       var dx=side*j*14.
-      var dy=46-j*1.5
-      b.box(Vector3(x+dx*.5,1+dy*.5,s*5.8),Vector3(.14,Vector2(dx,dy).length(),.14),"fffaf2",Vector3(0,0,atan2(dx,dy)))
-  put(b.finish(mat),Vector3(0,12,z),2100)
-  sign_at("SOLANA    /    EASTBOUND",Vector3(400,18,z),.024,-PI/2)
- for a in AIRFIELDS:airport(a)
+      var dy=rise-4-j*1.7
+      b.box(Vector3(x+dx*.5,1+dy*.5,s*6.36),Vector3(.18,Vector2(dx,dy).length(),.18),"eee6ce",Vector3(0,0,atan2(dx,dy)))
+  put(b.finish(mat),Vector3(0,18,z),3900)
+  sign_at("SOLANA    /    EASTBOUND",Vector3(647.9,32,z),.019,-PI/2)
+  sign_at("WEST    /    CITY CENTRE",Vector3(1332.1,32,z),.019,PI/2)
+ airports.init(self)
  base()
- for i in 2:
-  var material=StandardMaterial3D.new()
-  material.emission_enabled=true
-  light_materials.append(material)
- for pair in w.atlas.signals:
-  var q=Vector2(pair[0],pair[1])
-  signals.append(q)
-  for axis in 2:
-   var post=B.new()
-   post.box(Vector3(0,2,0),Vector3(.12,4,.12),"293541")
-   post.box(Vector3(0,4.1,0),Vector3(.54,1.37,.38),"142132")
-   var node=put(post.finish(mat),w.placement(q+Vector2(6.1,6.1 if axis else -6.1)),235)
-   var lamp=SphereMesh.new()
-   lamp.radius=.19
-   lamp.height=.38
-   lamp.material=light_materials[axis]
-   var bulb=MeshInstance3D.new()
-   bulb.mesh=lamp
-   bulb.position=Vector3(0,4.1,0)
-   bulb.scale=Vector3(1.6,1,1.6)
-   node.add_child(bulb)
+ docks()
+ intersections(w)
  for i in w.buildings.lots.size():
   var lot=w.buildings.lots[i]
   var q=lot.q
-  if i<3:
-   var signboard=lot.node.get_child(0)
-   signboard.text=["MIRAGE   MOTORS","PACIFIC   ARMS","SOLANA   POLICE"][i]
-  if (q.x>-775 and q.x<190 and q.y>-660 and q.y<470) or q.distance_to(Vector2(1230,-1540))<340:
-   skyline(lot)
-  elif lot.type in [1,6]:villa(lot)
   if i%5==0:
    var bay=w.buildings.front_door(lot,5.)+Vector2.RIGHT.rotated(-lot.angle)*3.7
    if w.road(bay)>6.6 and w.allowed(bay,false,true):parked.append([bay,lot.angle+PI/2,(i*17+31)%120])
@@ -121,10 +122,10 @@ func streetlights():
  b.box(Vector3(.62,6,0),Vector3(1.34,.12,.16),"374458")
  b.box(Vector3(1.34,5.94,0),Vector3(.82,.16,.38),"ffe5b7",Vector3.ZERO,.14)
  var lamp=b.finish(world.buildings.material)
- for u in range(-720,121,120):
-  for v in range(-570,421,60):
+ for u in range(-2160,2521,120):
+  for v in range(-3558,421,60):
    var q=Vector2(u-6.45,v)
-   if world.road(q)<5 or world.road(q)>7 or world.level(q)<1. or world.buildings.near_lot(q,1):continue
+   if reserve(q) or world.road(q)<5 or world.road(q)>7 or world.level(q)<1. or world.buildings.near_lot(q,1):continue
    var pos=world.placement(q)
    put(lamp,pos,546)
    lampposts.append(pos+Vector3(1.3,5.78,0))
@@ -138,140 +139,21 @@ func streetlights():
   world.harbor.add_child(bulb)
   lamps.append(bulb)
 
-func skyline(lot):
- var q=lot.q
- var office=q.x< -295
- var tag=lot.number%6
- var floors=3+lot.number%8
- if office:floors+=8+(lot.number*7)%21
- elif q.y<100:floors+=6
- if lot.number==2:floors=2
- var key=[lot.type,floors,tag]
- var x=lot.half.x
- var z=lot.half.y
- if not towers.has(key):
-  var b=B.new()
-  var glass=["244557","426377","346078","264963","355764","54687a"][tag]
-  var trim=["faf3dd","b6b7aa","79b3b5","ece8d5","f7bca3","aba7a1"][tag]
-  var ht=floors*3.24
-  b.box(Vector3(0,ht/2,0),Vector3(x*2,ht,z*2),glass,Vector3.ZERO,.46)
-  for j in floors:
-   var wide=.24 if office else .86
-   b.box(Vector3(0,j*3.24,0),Vector3(2*x+wide,.29,2*z+wide),trim)
-   if not office:
-    b.box(Vector3(0,j*3.24+.74,z+.39),Vector3(2*x,.96,.09),"57939d",Vector3.ZERO,.46)
-  for s in [-1,1]:
-   for k in [-1,1]:
-    b.box(Vector3(s*x,ht*.5,k*z),Vector3(.49,ht,.49),trim)
-   b.box(Vector3(x*s,ht*.5,0),Vector3(.22,ht,.3),"58dce6" if tag%2 else "ff7d67",Vector3.ZERO,.18)
-  b.box(Vector3(0,ht,0),Vector3(2*x+.75,.54,2*z+.75),trim)
-  b.box(Vector3(0,ht+1,0),Vector3(x,2,z),"647983")
-  if office:b.box(Vector3(0,ht+6,0),Vector3(.22,11,.22),"ebf6ed")
-  towers[key]=b.finish(world.buildings.material)
- var node=put(towers[key],lot.node.position+Vector3.UP*4.23,1850)
- node.rotation.y=lot.angle
- lot.height=7+floors*3.24
- if lot.number>2 and lot.type in [2,3,4,5,7]:
-  lot.node.get_child(0).text=(["AXIS CAPITAL","CIVIC PLAZA","ORBIT","CORAL BANK","ATLAS","NORTHSTAR"] if office else ["HOTEL AZUL","MIRAGE CASINO","BELLE SUITES","COVE RESORT","MARINA CLUB","PALMS"])[tag]
-
-  decorate(lot,0 if office else (1 if tag==1 else 2))
-
-func decorate(lot,theme):
- # Fit props to the existing shop counters to keep the entrance unobstructed.
- var key=1000+lot.type*3+theme
- if not towers.has(key):
-  var b=B.new()
-  var x=lot.half.x*.54
-  var z=lot.half.y
-  var trim=["5cddd9","ffc866","e9c791"][theme]
-  b.box(Vector3(0,.096,0),Vector3(2.1,.033,z*2-.25),["3c6674","922e4b","216569"][theme])
-  for s in [-1,1]:
-   b.box(Vector3(1.035*s,.119,0),Vector3(.032,.014,z*2-.25),trim)
-   for j in [-1,0]:
-    var p=Vector3(s*x,1.56,j*3.52)
-    if theme==0:
-     b.box(p,Vector3(1.61,.95,.16),"1a2d40")
-     b.box(p+Vector3(0,0,.09),Vector3(1.49,.83,.06),"165979",Vector3.ZERO,.18)
-     for i in 7:b.box(p+Vector3(-.6+.19*i,.18*sin(i),.14),Vector3(.11,.21,.022),"c2fbfa")
-    elif theme==1:
-     for i in [-1,0,1]:
-      var at=p+Vector3(.96*i,.33,0)
-      b.box(at,Vector3(.91,1.77,.78),"551b36")
-      b.box(at+Vector3(0,.16,.4),Vector3(.79,.86,.05),"b8425d",Vector3.ZERO,.16)
-      for k in [-1,0,1]:
-       b.box(at+Vector3(.24*k,.16,.44),Vector3(.2,.34,.041),"ffcc62")
-      b.box(at+Vector3(0,-.44,.47),Vector3(.82,.09,.24),trim)
-    else:
-     b.box(p+Vector3(.0,.64,0),Vector3(.07,1.91,.07),trim)
-     b.box(p+Vector3(.0,1.39,0),Vector3(.86,.42,.72),"ffbd68",Vector3.ZERO,.19)
-     for i in range(-2,3):
-      b.box(p+Vector3(.56*i,.15,0),Vector3(.39,.87,.26),"905e44" if i%2 else "556571")
-  towers[key]=b.finish(world.buildings.material)
- var node=put(towers[key],lot.node.position,52)
- node.rotation.y=lot.angle
-
-func villa(lot):
- var b=B.new()
- var x=lot.half.x
- b.box(Vector3(0,4.6,0),Vector3(x*1.8,2.55,7.6),"42657a",Vector3.ZERO,.46)
- for s in [-1,1]:
-  b.box(Vector3(0,4.59+s*1.38,0),Vector3(x*2+.97,.32,10.4),"fff3de")
-  b.box(Vector3(s*x*.91,4.6,3.78),Vector3(.34,2.85,.38),"debfa4")
- put(b.finish(world.buildings.material),lot.node.position,620).rotation.y=lot.angle
-
-func airport(a):
- var b=B.new()
- var origin=Vector3(a.x,7.04,a.y)
- b.box(Vector3.ZERO,Vector3(46,.08,600),"3c4653",Vector3.ZERO,.81)
- for i in range(-284,289,16):
-  b.box(Vector3(0,.05,i),Vector3(.54,.025,9),"fff8e0")
-  for s in [-1,1]:
-   b.box(Vector3(s*21,.11,i),Vector3(.35,.18,.35),"85eaff",Vector3.ZERO,.19)
- for s in [-1,1]:
-  for i in range(-8,9):
-   b.box(Vector3(i*2,.055,s*277),Vector3(1.2,.03,18),"fcf6de")
- b.box(Vector3(51,0,38),Vector3(57,.09,228),"7a8281",Vector3.ZERO,.81)
- b.box(Vector3(82,10,0),Vector3(44,1,99),"f1f3eb")
- for i in range(-4,5):
-  for x in [66,98]:
-   b.box(Vector3(x,5,i*10),Vector3(1,10,1),"c8d8d7")
-   barrier(a,x,i*10,1.6,1.6)
-  for j in 6:
-   b.box(Vector3(73+j*1.15,.6,i*9),Vector3(1,.24,.77),"235566")
-   b.box(Vector3(73+j*1.15,1,i*9+.34),Vector3(1,.9,.12),"27556a")
-  b.box(Vector3(92,1,i*10),Vector3(3,2,5),"768597")
-  barrier(a,76,i*9,7,1.2)
-  barrier(a,92,i*10,3.4,5.4)
- for k in [-154,144]:
-  b.box(Vector3(77,14,k),Vector3(48,.8,50),"bfbfb7")
-  b.box(Vector3(100,7,k),Vector3(1,14,50),"6e8290")
-  barrier(a,100,k,1.6,50)
-  for s in [-1,1]:
-   b.box(Vector3(77,7,k+s*24),Vector3(47,14,1),"62767b")
-   barrier(a,77,k+s*24,48,1.6)
- b.box(Vector3(51,19,-87),Vector3(8,38,8),"fcf2dd")
- b.box(Vector3(51,39,-87),Vector3(15,5,15),"396087",Vector3.ZERO,.46)
- b.box(Vector3(51,42,-87),Vector3(16,1,16),"f6f5de")
- barrier(a,51,-87,8.6,8.6)
- put(b.finish(world.buildings.material),origin,1700)
- sign_at("SOLANA AIR    /    DEPARTURES",origin+Vector3(82,9,50),.033)
- sign_at("AERO  SALES",origin+Vector3(77,12,169),.029)
-
 func base():
  var b=B.new()
  for s in [-1,1]:
   b.box(Vector3(s*136,2,0),Vector3(.65,4,270),"70776c")
   barrier(BASE,s*136,0,1.2,270)
   for k in [-1,1]:
-   b.box(Vector3(k*74,2,s*135),Vector3(124,4,.7),"73796d")
-   barrier(BASE,k*74,s*135,124,1.3)
+   b.box(Vector3(k*80,2,s*135),Vector3(112,4,.7),"73796d")
+   barrier(BASE,k*80,s*135,112,1.3)
    b.box(Vector3(k*128,8,s*128),Vector3(6,16,6),"61716a")
    b.box(Vector3(k*128,17,s*128),Vector3(9,4,9),"526861",Vector3.ZERO,.46)
    barrier(BASE,k*128,s*128,7,7)
    b.box(Vector3(k*80,5,s*60),Vector3(48,10,38),"566154")
    barrier(BASE,k*80,s*60,49,39)
  put(b.finish(world.buildings.material),Vector3(BASE.x,7,BASE.y))
- sign_at("RESTRICTED    /    FORT CAY",Vector3(-1225,12,-1604),.032)
+ sign_at("RESTRICTED    /    FORT CAY",Vector3(-2425,12,-3902),.032)
  parked.append([BASE+Vector2(9,104),0.,121])
  parked.append([Vector2(-8,387),0.,120])
 
@@ -279,7 +161,7 @@ func red(axis):
  return (int(t/9.)%2==axis or fmod(t,9.)>8.)
 
 func stop(q,f):
- for point in signals:
+ for point in signals.get(Vector2i((q/64.).floor()),[]):
   var d=point-q
   if d.length_squared()<324 and abs(d.cross(f))<4 and d.dot(f)>6. and red(0 if abs(f.x)>.7 else 1):return true
  return false
@@ -313,18 +195,37 @@ func beach():
  rng.seed=372
  var trees=[]
  var flowers=[]
- for j in 4800:
-  var q=Vector2(rng.randf_range(-1770,1810),rng.randf_range(-1940,555))
-  if j<380:q=Vector2(1510,365)+Vector2.from_angle(j)*rng.randf_range(8,205)
+ for j in 21400:
+  var q=Vector2(rng.randf_range(-3550,3590),rng.randf_range(-4300,626))
+  if j<1140:q=Vector2(3020,172)+Vector2.from_angle(j)*rng.randf_range(8,205)
+  if j>=1140 and j<1430:q=Vector2(rng.randf_range(-490,490),rng.randf_range(451,535))
   if j<24:q=Vector2(9 if j%2 else -9,540-11*(j/2))
-  if reserve(q) or world.level(q)<.6 or world.road(q)<7 or world.buildings.near_lot(q,4):continue
+  if reserve(q) or world.level(q)<.6 or world.road(q)<7 or world.buildings.near_lot(q,8.4):continue
   var pos=world.placement(q)
   if j%3==0:
    flowers.append(Transform3D(Basis(Vector3.UP,j),pos))
   if pos.y>22:continue
   trees.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3.ONE*rng.randf_range(.73,1.65)),pos))
   world.streets.block(q,.43)
- world.batches(palm,trees,380)
+ # Street trees track the road tangents, leaving doors and paving clear.
+ for route in world.routes:
+  if route[0]!=0:continue
+  for j in range(1,route[1].size(),5):
+   var mid=route[1][j]
+   if mid.y< -2180 or mid.y>430:continue
+   var along=(mid-route[1][j-1]).normalized()
+   for side in [-1,1]:
+    var q=mid+along.orthogonal()*side*11.6
+    if reserve(q) or world.road(q)<10 or world.buildings.near_lot(q,9.) or not world.allowed(q) or world.level(q)>38:continue
+    var keep=true
+    for lot in world.buildings.grid.get(Vector2i((q/40).floor()),[]):
+     var v=world.buildings.local(lot,q)
+     if abs(v.x)<3.1 and v.y>0:keep=false
+    if not keep:continue
+    var pos=world.placement(q)
+    trees.append(Transform3D(Basis(Vector3.UP,j*.71).scaled(Vector3.ONE*rng.randf_range(.94,1.46)),pos))
+    world.streets.block(q,.42)
+ world.batches(palm,trees,430)
  b=B.new()
  for i in 18:
   var p=Vector3(cos(i*7.4),.18,sin(i*4.1))
@@ -341,9 +242,50 @@ func beach():
   b.box(Vector3(s,.3,1),Vector3(.71,.19,2),"54babe")
   b.box(Vector3(s,.68,.18),Vector3(.71,.18,1),"fdf9ed",Vector3(.89,0,0))
  var shade=b.finish(world.buildings.material)
- for i in 26:
-  var q=Vector2((18+8*(i/2))*(1 if i%2 else -1),545+4*sin(i))
+ for i in 110:
+  var q=Vector2((19+8*(i/2))*(1 if i%2 else -1),543+6*sin(i))
   if world.level(q)>.2:put(shade,world.placement(q),335)
+
+ lifeguards()
+
+func lifeguards():
+ for i in 8:
+  var b=B.new()
+  var color=["e26844","219497","ce586c","f4ac44"][i%4]
+  var trim="f6eedb"
+  var q=Vector2(-412+i*117,493+sin(i*12.57+1.14*i)*9)
+  if world.level(q)<.2 or world.road(q)<10:continue
+  b.box(Vector3(0,2.12,0),Vector3(6.5,.31,6.4),trim)
+  b.box(Vector3(0,2.93,-.78),Vector3(4.71,1.39,3.73),color)
+  b.box(Vector3(0,4.16,-.78),Vector3(4.55,1.12,3.67),"295065",Vector3.ZERO,.55)
+  b.box(Vector3(0,4.89,-.78),Vector3(6.61,.33,5.24),trim,Vector3(-.08,0,0))
+  b.box(Vector3(-2.1,6.1,-1),Vector3(.063,2.82,.063),"e4ddd4")
+  b.box(Vector3(-1.19,7.27,-1),Vector3(1.8,.74,.058),"f13d31" if i%2 else "f1bc3d")
+  for side in [-1,1]:
+   for j in [-1,1]:
+    b.box(Vector3(side*2.45,.76,j*2.41),Vector3(.28,3.4,.28),"a27c58")
+    b.box(Vector3(side*2.22,4.12,-.78+1.77*j),Vector3(.19,1.49,.19),trim)
+    b.box(Vector3(side*3,2.76,j*3),Vector3(.14,1.18,.14),trim)
+   b.box(Vector3(side*3,3.34,0),Vector3(.15,.15,6.21),color)
+   b.box(Vector3(side*2.24,3.34,3),Vector3(1.65,.15,.15),color)
+   b.box(Vector3(side*.91,1.15,4.86),Vector3(.12,.16,4.6),"765744",Vector3(.51,0,0))
+   b.box(Vector3(side*3,1.11,0),Vector3(.16,.19,5.52),"987055",Vector3(side*.39,0,0))
+  for j in 11:b.box(Vector3(0,2.18-j*.2,3.22+j*.35),Vector3(2.28,.11,.39),trim)
+  put(b.finish(world.buildings.material),world.placement(q),580)
+  sign_at("RESCUE    /   0"+str(i+1),world.placement(q)+Vector3(0,2.96,1.12),.011)
+  barrier(q,0,0,6.65,6.55)
+  barrier(q,0,5,2.46,4.1)
+ for x in [-243,-133,183,352]:
+  var q=Vector2(x,509)
+  var b=B.new()
+  for s in [-1,1]:
+   b.box(Vector3(s*4.7,1.04,0),Vector3(.14,3.13,.14),"ffc24e")
+   b.box(Vector3(s*4.55,.064,0),Vector3(.094,.026,17.7),"fdf4cf")
+   b.box(Vector3(0,.064,s*8.85),Vector3(9.14,.025,.1),"fdf4cf")
+   world.streets.block(q+Vector2(4.7*s,0),.18)
+  for j in 9:b.box(Vector3(0,1.48+j*.122,0),Vector3(9.4,.022 if j!=8 else .073,.02), "f9f4e7")
+  for j in range(-25,26):b.box(Vector3(j*.18,1.97,0),Vector3(.015,.98,.021),"d6dad8")
+  put(b.finish(world.buildings.material),world.placement(q),229)
 
 func wildlife():
  var b=B.new()
@@ -368,7 +310,7 @@ func wildlife():
   b.box(Vector3(s*.18,.94,-.55),Vector3(.13,.22,.13),"35271e")
   for z in [-.38,.38]:b.box(Vector3(s*.19,.22,z),Vector3(.1,.47,.12),"452c26")
  var boar=b.finish(world.buildings.material)
- for i in 17:fauna.append(put(boar,world.placement(Vector2(1510,365)+Vector2.from_angle(i)*(14+i*6)),240))
+ for i in 17:fauna.append(put(boar,world.placement(Vector2(3020,172)+Vector2.from_angle(i)*(14+i*6)),240))
 
 func tick(g,dt):
  t+=dt
@@ -386,13 +328,16 @@ func tick(g,dt):
   for j in range(active,lamps.size()):lamps[j].visible=false
  palm_material.set_shader_parameter("wind",g.climate.wind)
  for i in 2:
-  var c=Color("ff2c14") if red(i) else Color("15ff86")
-  light_materials[i].albedo_color=c
-  light_materials[i].emission=c*2.
+  var state=0 if red(i) else (1 if fmod(t,9.)>6.9 else 2)
+  for j in 3:
+   var c=Color(["ff351b","ffb612","21ee7b"][j])
+   var m=light_materials[i*3+j]
+   m.albedo_color=c if j==state else c*.065
+   m.emission=c*2.7 if j==state else Color.BLACK
  for i in birds.size():
   var node=birds[i]
   var angle=t*.134+i
-  var q=Vector2.from_angle(angle)*(25+i%7*9)+[Vector2(0,542),Vector2(1510,365),Vector2(-670,-2430),Vector2(1100,-590)][i%4]
+  var q=Vector2.from_angle(angle)*(25+i%7*9)+[Vector2(0,542),Vector2(3020,172),Vector2(-1340,-5418),Vector2(2200,-1750)][i%4]
   node.position=Vector3(q.x,24+maxf(world.level(q),0)+sin(t+i)*3,q.y)
   node.rotation.y=-angle+PI
   for j in 2:node.get_child(j).rotation.z=(1-2*j)*sin(5*t+i)*.55
@@ -406,3 +351,100 @@ func tick(g,dt):
   if world.allowed(next):
    animal.position=world.placement(next)+Vector3.UP*abs(sin(t*8+i))*.045
    animal.rotation.y=atan2(-heading.x,-heading.y)
+
+func docks():
+ for i in [2,3]:
+  var q=world.piers[i][0]
+  var at=Vector3(q.x,1.2,q.y)
+  wharves.append(Rect2(q-Vector2(108,9),Vector2(106,62)))
+  var b=B.new()
+  b.box(Vector3(-55,-.68,22),Vector3(106,1.36,62),"8b9193",Vector3.ZERO,.82)
+  for x in range(-105,0,10):
+   for z in [-7,21,51]:
+    b.box(Vector3(x,-6,z),Vector3(1.5,12,1.5),"433c38")
+   b.box(Vector3(x,.34,52),Vector3(.56,.7,.56),"e4ad42")
+   b.box(Vector3(x,.68,52),Vector3(.9,.19,.9),"293540")
+   b.box(Vector3(x,.024,26),Vector3(6.5,.042,.24),"fff0ab")
+  for x in [-83,-28]:
+   for dx in [-8,8]:
+    for z in [33,47]:
+     b.box(Vector3(x+dx,18,z),Vector3(1.34,36,1.34),"ba462f")
+     barrier(q,x+dx,z,1.96,1.96)
+     b.box(Vector3(x+dx,2,z),Vector3(2.35,4,2.9),"314653")
+    b.box(Vector3(x+dx,36,48),Vector3(1.3,2.,68),"ffd675")
+    b.box(Vector3(x+dx,45,40),Vector3(1.1,19,1.1),"ba462f")
+    for reach in [-23,39]:
+     b.box(Vector3(x+dx,45,40+reach*.5),Vector3(.21,Vector2(18,reach).length(),.21),"28394a",Vector3(atan2(-reach,18),0,0))
+   for z in [33,47]:b.box(Vector3(x,28,z),Vector3(17,1.5,2),"cd4f32")
+   b.box(Vector3(x,31,62),Vector3(13,4,7),"e8e4db")
+   b.box(Vector3(x,31,62),Vector3(13.4,2,7.3),"243845",Vector3.ZERO,.56)
+   for dx in [-4,4]:b.box(Vector3(x+dx,21,62),Vector3(.13,17,.13),"282427")
+   b.box(Vector3(x,12,62),Vector3(12,.69,4),"f9c752")
+  for row in 4:
+   for j in 6:
+    var x=-96+j*15
+    var z=2+row*5
+    if (row+j+i)%5==0:continue
+    barrier(q,x,z,12.7,3.41)
+    for k in 1+posmod(j*7+row*3+i,4):
+     var pos=Vector3(x,k*2.83+1.41,z)
+     var hue=["a74a34","c79c43","17787e","bcbeb1","395885"][posmod(k*7+row+j*3+i,5)]
+     b.box(pos,Vector3(12.4,2.8,3.1),hue)
+     for rib in 19:b.box(pos+Vector3(-5.87+rib*.65,0,0),Vector3(.14,2.5,3.2),hue)
+     for side in [-1,1]:
+      b.box(pos+Vector3(6.24,0,.77*side),Vector3(.11,2.7,.1),"242d32")
+  put(b.finish(world.buildings.material),at,1750)
+  sign_at("MARINA    /    BOATS",at+Vector3(-2,2.9,10),.009,PI)
+
+
+func intersections(w):
+ var post=B.new()
+ post.box(Vector3(0,2.86,0),Vector3(.16,5.72,.16),"293541")
+ post.box(Vector3(-2.22,5.67,0),Vector3(4.57,.17,.17),"313946")
+ post.box(Vector3(-4.16,4.86,0),Vector3(.56,1.59,.36),"172636")
+ for j in 3:
+  post.box(Vector3(-4.16,5.57-j*.48,.29),Vector3(.55,.048,.32),"14202b")
+ var pole=post.finish(w.buildings.material)
+ var bulbs=[]
+ for i in 6:
+  var material=StandardMaterial3D.new()
+  material.emission_enabled=true
+  light_materials.append(material)
+  var lens=SphereMesh.new()
+  lens.radius=.185
+  lens.height=.37
+  lens.radial_segments=12
+  lens.rings=6
+  lens.material=material
+  bulbs.append(lens)
+ for pair in w.atlas.signals:
+  var q=Vector2(pair[0],pair[1])
+  if reserve(q) or w.road(q)>1.6 or w.level(q)<1:continue
+  var key=Vector2i((q/64.).floor())
+  for u in range(-1,2):
+   for v in range(-1,2):
+    var id=key+Vector2i(u,v)
+    if not signals.has(id):signals[id]=[]
+    signals[id].append(q)
+  for i in 4:
+   var yaw=i*PI*.5
+   var axis=1-i%2
+   var p=q+Vector2(6.3,-6.3).rotated(-yaw)
+   var node=put(pole,w.placement(p),248)
+   node.rotation.y=yaw
+   for j in 3:
+    var lens=MeshInstance3D.new()
+    lens.mesh=bulbs[axis*3+j]
+    lens.position=Vector3(-4.16,5.34-j*.48,.231)
+    lens.scale.z=.62
+    lens.visibility_range_end=186
+    node.add_child(lens)
+   var crosswalk=B.new()
+   var foot=q+Vector2(0,7.3).rotated(-yaw)
+   if w.road(foot)>1.5:continue
+   var along=Vector2.DOWN.rotated(-yaw)
+   for j in range(-4,5):
+    var at=foot+Vector2.RIGHT.rotated(-yaw)*j
+    var slope=(w.level(at+along)-w.level(at-along))*.5
+    crosswalk.box(Vector3(j,w.level(at)-w.level(foot)+.056,0),Vector3(.52,.037,2.05),"dbd8cb",Vector3(-atan(slope),0,0))
+   put(crosswalk.finish(w.buildings.material),w.placement(foot),154).rotation.y=yaw

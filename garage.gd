@@ -13,7 +13,7 @@ var parked=[]
 var paid={}
 var notice=""
 var contract=-1
-var fares=[Vector2(-1300,-303),Vector2(1378,-532),Vector2(-720,-2450),Vector2(-480,-360),Vector2(1200,-1560)]
+var fares=[Vector2(-2534,-1258),Vector2(2846,-1718),Vector2(-1440,-5458),Vector2(-960,-1278),Vector2(2160,-3678)]
 var names=["West terminal","East terminal","Sierra Alta","Meridian","Casino Row"]
 var reward=0
 var studio=SubViewport.new()
@@ -172,7 +172,8 @@ func handle(code):
    if weapons:game.combat.equip(id)
    elif slot==3 and id>=2:
     if mode=="garage":airfield=0 if game.p.x<500 else 1
-    game.land_at(game.world.coast.AIRFIELDS[airfield]+Vector2(0,218))
+    game.interiors.clear()
+    game.land_at(game.world.coast.AIRFIELDS[airfield]+Vector2(-154,731))
     game.replace(3,id,game.p,0.)
     game.board(3)
    else:game.deploy(slot,id)
@@ -193,17 +194,8 @@ func interact(use):
    var shop=["Mirage Motors","Pacific Arms"][i]
    if use:open(shop)
    return "E    "+shop
-  var a=w.coast.AIRFIELDS[i]
-  if q.distance_to(a+Vector2(82,46))<9:
-   if use:
-    game.land_at(w.coast.AIRFIELDS[1-i]+Vector2(82,55))
-    game.climate.hour=fposmod(game.climate.hour+.45,24.)
-    game.say("Arrived at "+["East Field","West Field"][i])
-   return "E    Board flight to "+["East Field","West Field"][i]
-  if q.distance_to(a+Vector2(77,163))<10:
-   if use:open("Aero Sales",i)
-   return "E    Aero Sales"
-
+ var air=w.coast.airports.action(game,use)
+ if air!="":return air
  for item in parked:
   if item[0].visible and item[0].position.distance_to(w.placement(q))<4.1:
    if use:

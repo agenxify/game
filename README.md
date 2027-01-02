@@ -1,12 +1,16 @@
 # Solana Coast
 
-An open world driving and exploration prototype for Godot 4.7.2. Two channel bridges link the main islands. A boat or aircraft gets you to Isla Flora. The map spans 4,096 × 4,096 metres including the water.
+An open world driving and exploration prototype for Godot 4.7.2. Two channel bridges link the main islands. A boat or aircraft gets you to Isla Flora. The map spans 8,192 × 8,192 metres including the water.
 
 ## Start playing
 
 Extract the archive. Open Godot's Project Manager, import the extracted `project.godot`, let the assets import, and press **F5**. Press **Enter** to start. The game builds the terrain and districts on launch.
 
-If you already have the complete **Island Roads 4K** project, you can use the smaller update ZIP instead. Make a copy of the old folder. Close Godot and merge the contents of the update into that copy beside `project.godot`, allowing file replacements. Keep the 18 existing `terrain/*.bank` files. Open the copy in Godot. The new game has a separate save.
+If you already have a complete **Solana Coast** or **Island Roads 4K** project, you can use the smaller update ZIP instead. Make a copy of the old folder. Close Godot and merge the contents of the update into that copy beside `project.godot`, allowing file replacements. Keep the 18 existing `terrain/*.bank` files. Open the copy in Godot. Solana Coast uses its own save, shared across its versions.
+
+![South Beach and the oceanfront](screens/coast.png)
+
+The release has 1,319 building plots across two main islands and a tropical island. The highest northern peak reaches about 1,066 metres. Houses and towers combine shared building parts, different footprints, setbacks, finishes, roofs and garden layouts. Each visit to an upper floor builds just that level. Stores and airports have different layouts from residential buildings.
 
 ![South Beach](screens/port.png)
 
@@ -37,12 +41,24 @@ Godot reserves **F8** for Stop. Use **H** in play. The 4K switch can pause rende
 
 - **South Beach** has the vehicle dealer, arms shop, police station, pier and starter vehicles. Use deliveries to earn money for expensive models. Cash and ownership save to `user://solana.json`. The player's location, job, ammunition and wanted level reset between sessions.
 - **Meridian** has office blocks and signals. Drive northwest for the villas in Bel Air. The northern highlands hold snow even in fair weather. **Fort Cay** is restricted. Entering triggers an armed response. A tank is inside the south gate.
-- **Casino Row** has the resort towers. Buildings use accessible ground floors and decorative upper stories. Casino props are scenery.
-- **West Field and East Field** have terminals, seating, control towers, hangars and runways. Press E under Departures to travel to the other terminal. For a plane, visit Aero Sales by the south hangar. Accelerate with W until at least 80 km/h, then hold Space to climb. Ctrl descends. Helicopters can rise from a standstill. Land and stop before exiting.
+- **Casino Row** has the resort towers. Each of the 661 commercial towers has a lobby, 5–43 upper floors and ten rooms per upper floor. The 658 homes have one to three upper floors with four rooms each. Enter through the open front door and walk straight to the rear lift. Press **E**, select a level with the arrow keys and press **Enter**. Return to the lift at the end of the hall and use **Home** then **Enter** for the lobby. Upper floors are furnished on demand from shared layouts. Casino props are scenery.
+- **West and East International** each have a 420 m passenger hall, a 1.9 km runway, 24 parked jets, eight hangars and a control tower. Approach Departures from the east. Walk west through the central aisle and press **E** at Check In, Security and Gate A1 in order. The transfer takes nine seconds. **Space** skips the flight. Aero Sales is inside the hall, 49 m south of the check-in desk. The parked airliners are scenery. Buy a plane from the dealer to fly yourself. Accelerate with W until at least 80 km/h, then hold Space to climb. Ctrl descends. Helicopters can rise from a standstill. Land and stop before exiting.
+- **Port Azul** and **Port del Sol** have cargo cranes and container yards. Choose a port on the chart and walk to the end of the narrow pier. Press **E** to launch the harbor boat.
+- **Coral Café** and the other staffed food shops sell coffee and fruit. Approach the clerk behind the left counter and press **E** to buy and regain health.
 - **Isla Flora** has a southern pier, palms, birds, insects and wild boars. Bring a boat to the pier or approach the beach slowly.
 - **Pacific Arms** sells 54 firearm variants, a grenade and a launcher. Shooting, taking an unowned street vehicle, entering the base, or hitting people can increase the wanted level. Avoid further incidents to lose stars. Officers pursue on foot. At zero health you return to South Beach.
 
+![A villa with a tiled roof](screens/villa.png)
+
+![Numbered rooms off the lift lobby](screens/rooms.png)
+
+![Departures](screens/terminal.png)
+
 ![Crossing the channel](screens/bridge.png)
+
+![Northern peaks](screens/ridge.png)
+
+![Coral Café](screens/cafe.png)
 
 ![Mirage Motors](screens/shop.png)
 
@@ -50,16 +66,16 @@ Godot reserves **F8** for Stop. Use **H** in play. The 4K switch can pause rende
 
 This is a stylized prototype. The 120 car names identify gameplay profiles across 20 makes. The vehicle meshes share body designs, and performance figures are game tuning values. A bus, tank, 50 motorcycle variants, ten boats, two helicopters and two planes bring the selectable and world fleet to 186. Flight follows terrain. Vehicle collisions, drifting, engine synthesis, AI, gun handling and character animation use simplified models. Dynamic vehicles and pedestrians are local simulations. Day traffic operates from 06:00 to 19:30.
 
-The 20-minute day and 28 weather presets include storms, snow and thaw. Automatic weather changes every 90–178 seconds. Weather affects visibility, ground wetness, snow and grip. Sea reflections trace the height field and sky in GL Compatibility. This does not use hardware ray tracing.
+The 20-minute day and 34 weather presets include storms, snow and thaw. Automatic weather changes every 90–178 seconds. Weather affects visibility, ground wetness, snow and grip. Eight wave components control the water surface and the boat's pitch and roll. Sea reflections trace the height field and sky in GL Compatibility. This does not use hardware ray tracing.
 
 The grass and cliff texture pairs from ambientCG are CC0, sourced via [Terrain3D's demo](https://github.com/TokisanGames/Terrain3D/tree/main/project/demo/assets/textures). See [asset credits](art/asset_licenses.txt). The other ground banks use the existing procedural material pipeline.
 
-![Night skyline](screens/city.png)
+![Night skyline](screens/night.png)
 
 ## Development
 
-- Run `godot --headless --import` and `godot --headless -s smoke.gd` from the project folder. The smoke script covers entrances, road samples, weather, resident conversations, traffic, camera motion and initial movement of vehicle variants.
+- Run `godot --headless --import` and `godot --headless -s smoke.gd` from the project folder. The smoke script covers entrances, selected lift and room journeys, both flight directions, port boat launches, road samples, weather, resident conversations, traffic, camera motion and initial movement of vehicle variants.
 - `python3 tools/island.py` rebuilds the atlas, terrain and road data with NumPy and SciPy. Run it from the root. The binary files are already included.
-- `coast.gd` builds bridges, towers, airports, base and wildlife. `garage.gd` manages trading and jobs. `motors.gd` and `fleet.gd` define profiles and vehicle geometry. `combat.gd` manages weapons and character responses.
+- `coast.gd` builds the bridges, ports, signals, base and wildlife. `airports.gd` manages the terminals and passenger flights. `citizens.gd` defines civilian outfits and joints. `architecture.gd` creates the building exteriors and grounds. `interiors.gd` creates upper floors and runs the lifts and shop counters. `garage.gd` manages trading and jobs. `motors.gd` and `fleet.gd` define profiles and vehicle geometry. `combat.gd` manages weapons and character responses.
 - Use `sh tools/bake.sh` to regenerate terrain banks with a C++17 compiler and OpenMP. `godot --headless -s bake.gd` updates the fallback tiles.
 - To export, include all resources and non-resource files matching `terrain/*.bank,terrain/*.bin,terrain/*.tile`. Include the model scenes under `models/` and art files loaded by name.

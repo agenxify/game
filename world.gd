@@ -1,5 +1,6 @@
 extends Node3D
 var data=preload("res://data.json").data
+var citizens=preload("res://citizens.gd").new()
 var coast=preload("res://coast.gd").new()
 var harbor:Node3D
 var atlas=preload("res://terrain/atlas.json").data
@@ -43,13 +44,21 @@ func _ready():
  env.fog_sky_affect=.12
  env.fog_light_color=Color("182c39")
  env.fog_density=.0019
- env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+ env.tonemap_mode=Environment.TONE_MAPPER_ACES
+ env.adjustment_enabled=true
+ env.adjustment_saturation=1.17
+ env.adjustment_contrast=1.046
+ env.glow_enabled=true
+ env.glow_intensity=.52
+ env.glow_strength=.73
+ env.glow_hdr_threshold=1.24
+ env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
  get_viewport().world_3d.environment=env
  sea=MeshInstance3D.new()
  var plane=PlaneMesh.new()
- plane.size=Vector2(5400,5400)
- plane.subdivide_depth=256
- plane.subdivide_width=256
+ plane.size=Vector2(8100,8100)
+ plane.subdivide_depth=384
+ plane.subdivide_width=384
  sea.mesh=plane
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  sea.extra_cull_margin=12
@@ -59,9 +68,9 @@ func _ready():
  sea.material_override=water
  add_child(sea)
 
-const MID=Vector2(0,-1240)
-const HALF=2048
-const GRID=1025
+const MID=Vector2(0,-3038)
+const HALF=4096
+const GRID=2049
 var people=[]
 var heights=PackedFloat32Array()
 var fan_phase=0.
@@ -80,22 +89,24 @@ func district(q):
  return index
 
 func road(q):
- var i=roundi(q.x+2048)
- var j=roundi(q.y+3288)
- if i<0 or j<0 or i>4096 or j>4096:return 100.
- return road_data[2*(j*4097+i)]/6.
+ var i=roundi(q.x+4096)
+ var j=roundi(q.y+7134)
+ if i<0 or j<0 or i>8191 or j>8191:return 100.
+ return road_data[2*(j*8192+i)]/6.
 
 func surface(q):
- var i=clampi(roundi(q.x+2048),0,4096)
- var j=clampi(roundi(q.y+3288),0,4096)
- return roundi(road_data[2*(j*4097+i)+1]/51.)
+ var i=clampi(roundi(q.x+4096),0,8191)
+ var j=clampi(roundi(q.y+7134),0,8191)
+ return roundi(road_data[2*(j*8192+i)+1]/51.)
 
 func sample_grid(x,z):
  if x<0 or z<0 or x>=GRID or z>=GRID:return -24.
  return heights[z*GRID+x]
 
 func level(p:Vector2)->float:
- if coast.bridge(p):return 12.03
+ if coast.bridge(p):return 18.03
+ for dock in coast.wharves:
+  if dock.has_point(p):return 1.2
  return floor_at(p)
 
 func floor_at(p:Vector2)->float:
@@ -150,8 +161,8 @@ func terrain():
  var bytes=FileAccess.get_file_as_bytes("res://terrain/island.bin")
  var image=Image.create_from_data(GRID,GRID,false,Image.FORMAT_RF,bytes)
  heights=bytes.to_float32_array()
- road_data=FileAccess.get_file_as_bytes("res://terrain/roads.bin")
- roads=ImageTexture.create_from_image(Image.create_from_data(4097,4097,false,Image.FORMAT_RG8,road_data))
+ road_data=FileAccess.get_file_as_bytes("res://terrain/roads.bin").decompress(8192*8192*2,FileAccess.COMPRESSION_DEFLATE)
+ roads=ImageTexture.create_from_image(Image.create_from_data(8192,8192,false,Image.FORMAT_RG8,road_data))
  relief_map=ImageTexture.create_from_image(image)
  sea.material_override.set_shader_parameter("field",relief_map)
  var m=land
@@ -169,8 +180,8 @@ func terrain():
    var i=z*129+x
    indices.append_array(PackedInt32Array([i,i+1,i+129,i+1,i+130,i+129]))
  var lods={1.1:lod_indices(4),2.8:lod_indices(8)}
- for row in 8:
-  for col in 8:
+ for row in 16:
+  for col in 16:
    var points=PackedVector3Array()
    var normals=PackedVector3Array()
    for j in 129:
@@ -188,7 +199,7 @@ func terrain():
    tile.mesh=ArrayMesh.new()
    tile.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods)
    tile.material_override=m
-   tile.visibility_range_end=3000
+   tile.visibility_range_end=5400
    add_child(tile)
 
 func model(parent,key,pos):
@@ -210,14 +221,16 @@ func model(parent,key,pos):
 func placement(q):
  return Vector3(q.x,level(center+q),q.y)
 func allowed(p:Vector2,boat=false,vehicle=false)->bool:
- if maxf(abs(p.x),abs(p.y+1240))>4200:return false
+ if maxf(abs(p.x),abs(p.y+3038))>4800:return false
  if boat:
+  for dock in coast.wharves:
+   if dock.has_point(p):return false
   if coast.bridge(p):
-   var pier_x=112+clampi(roundi((p.x-112)/48),0,16)*48
-   if abs(p.x-pier_x)<2 and minf(abs(p.y+600),abs(p.y+1560))>2.2:return false
+   var pier_x=128+clampi(roundi((p.x-128)/48),0,36)*48
+   if abs(p.x-pier_x)<2 and minf(abs(p.y+1758),abs(p.y+3678))>2.2:return false
   return floor_at(p)<-.2
  if coast.solid(p):return false
- if coast.bridge(p) and minf(abs(p.y+600),abs(p.y+1560))>5.62:return false
+ if coast.bridge(p) and minf(abs(p.y+1758),abs(p.y+3678))>5.62:return false
  if level(p)<0 or buildings.solid(p,vehicle):return false
  var key=Vector2i((p/8).floor())
  for x in range(-1,2):
@@ -251,23 +264,33 @@ func batches(mesh,transforms,distance):
 func forest(rng):
  var trees=[]
  var rocks=[]
- var tufts=[]
- var chips=[]
- var b=0
- for j in 46500:
-  var q=MID+Vector2(rng.randf_range(-2010,2010),rng.randf_range(-2010,2010))
-  b=int(data.regions[district(q)].biome)
-  if coast.reserve(q) or road(q)<7 or buildings.near_lot(q,3.) or q.distance_to(Vector2(0,526))<51:continue
-  var y=level(q)
-  if y<.4 or (q.y>-1880 and y<30):continue
-  var h=rng.randf_range(7,19)
-  var stone=rng.randf()<[.15,.41,.94,.18,.19,.84,.53,.78][b] or y<4
-  var key=Vector2i(((center+q)/8).floor())
+ var pines=[]
+ var shade=[]
+ var forest_noise=FastNoiseLite.new()
+ forest_noise.seed=473
+ forest_noise.frequency=.0028
+ for j in 228000:
+  var q=MID+Vector2(rng.randf_range(-3990,3990),rng.randf_range(-3710,3710))
+  var y=floor_at(q)
+  if y<6. or road(q)<10. or coast.reserve(q) or buildings.near_lot(q,9.):continue
+  var patch=forest_noise.get_noise_2d(q.x,q.y)
+  var barren=q.x>2700 and q.y< -2400 or y>340.
+  var urban=q.y> -1900 and q.y<540 and q.x<670 and q.x> -1680
+  if patch< -.27 or urban and patch<.14:continue
+  var stone=barren or rng.randf()<.094
+  if stone and rng.randf()<.37:continue
+  var h=rng.randf_range(8.,21.)*(1.+patch*.38)
+  var key=Vector2i((q/8).floor())
   if not obstacles.has(key):obstacles[key]=[]
-  obstacles[key].append(Vector3(center.x+q.x,h*.12 if stone else .45,center.y+q.y))
-  if stone:rocks.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3(.18,.12,.17)*h),Vector3(q.x,y-.4,q.y)))
+  obstacles[key].append(Vector3(q.x,h*.114 if stone else .024*h,q.y))
+  if stone:
+   rocks.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3(.19,.128,.17)*h),Vector3(q.x,y-.47,q.y)))
+  elif y<110 and (q.y> -2020 or patch>.18):
+   shade.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3.ONE*h*.73),Vector3(q.x,y,q.y)))
   else:
-   for a in [0,PI/2]:trees.append(Transform3D(Basis(Vector3.UP,a).scaled(Vector3.ONE*h),Vector3(q.x,y+h*.42,q.y)))
+   pines.append(Transform3D(Basis(Vector3.UP,j).scaled(Vector3.ONE*h),Vector3(q.x,y,q.y)))
+   for a in [j,j+PI/2]:trees.append(Transform3D(Basis(Vector3.UP,a).scaled(Vector3.ONE*h),Vector3(q.x,y+h*.44,q.y)))
+ preload("res://groves.gd").new().grow(self,pines,shade)
  var pine=QuadMesh.new()
  pine.size=Vector2(.67,1)
  var m=ShaderMaterial.new()
@@ -313,7 +336,7 @@ func meadow(rng):
  for i in 26000:
   clumps.append(Transform3D(Basis(Vector3.UP,i),Vector3(rng.randf_range(-40,40),0,rng.randf_range(-40,40))))
  grass_node=scatter(blade,clumps)
- grass_node.custom_aabb=AABB(Vector3(-45,-60,-45),Vector3(90,430,90))
+ grass_node.custom_aabb=AABB(Vector3(-45,-60,-45),Vector3(90,1150,90))
  grass_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  small=[grass_node]
 
@@ -349,22 +372,26 @@ func build():
  forest(rng)
 
 func resident(spot,index,title):
- var actor=model(harbor,"crew%d"%(index%3),placement(spot))
+ var actor=citizens.person(harbor,placement(spot))
  actor.set_meta("story",index%9)
  actor.set_meta("title",title)
  actor.scale=Vector3(1.+.055*sin(index*5.),1.+.054*sin(index*3.4),1.)
  for part in actor.find_children("*","MeshInstance3D",true,false):
-  part.visibility_range_end=90
-  var fabric=part.material_override
-  if fabric is ShaderMaterial and fabric.get_shader_parameter("dye").to_html(false) in ["b16024","536454","932922"]:
-   fabric.set_shader_parameter("dye",Color.from_hsv(fmod(.13+index*.383,1.),.59,.67))
+  part.visibility_range_end=minf(90.,part.visibility_range_end)
  people.append(actor)
  return actor
 
 func wave(q,t):
  var depth=maxf(0,-floor_at(q))
- var factor=smoothstep(0,7,depth)
- return swell*(.64*sin(.113*q.x+.17*q.y+1.41*t)+.32*cos(.14*q.x-.26*q.y+1.72*t)+.145*sin(.52*q.x+.38*q.y-2.54*t))*(.29+.71*factor)
+ # Keep phase, harmonics and shoaling identical to sea.gdshader.
+ var a=.062*q.x-.085*q.y+1.016*t
+ var b=.102*q.x+.036*q.y-1.027*t
+ var c=.113*q.x+.17*q.y+1.41*t
+ var h=.81*sin(a)+.128*cos(2.*a+PI)+.43*cos(b)+.32*sin(c)
+ h+=.23*cos(.14*q.x-.26*q.y+1.72*t)+.134*sin(.52*q.x+.38*q.y-2.54*t)
+ h+=.118*cos(.28*q.x+.32*q.y+2.05*t)+.073*sin(.82*q.x-.29*q.y-2.91*t)
+ var shoal=.16+.84*smoothstep(0.,8.,depth)+.21*exp(-pow((depth-3.6)*.46,2.))
+ return swell*h*shoal
 
 func update_water(q,t):
  fan_phase+=(t-water_time)*(.22+wind*.97)
@@ -376,7 +403,7 @@ func update_water(q,t):
  plants[-1].set_shader_parameter("center",q)
 
 func build_piers():
- for loc in [Vector2(0,500),Vector2(1510,365),Vector2(1190,-350),Vector2(-1400,-300)]:
+ for loc in [Vector2(0,500),Vector2(3020,172),Vector2(2200,-998),Vector2(-1850,-300)]:
   var direction=Vector2.DOWN
   var q=loc
   while floor_at(q)>1.2:q.y+=.5

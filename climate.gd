@@ -15,7 +15,10 @@ const PRESETS=[
  ["Snowfall",.83,.28,.64,-6,.0034,0],["Heavy snow",.95,.45,1,-9,.006,0],
  ["Blizzard",1,1,1,-14,.013,0],["Sleet",.94,.6,.72,1,.003,0],
  ["Hail",1,.75,.9,4,.004,1],["Thaw",.29,.19,.08,10,.0016,0],
- ["Heatwave",.04,.28,0,36,.0011,0],["Spring mist",.45,.12,.09,13,.005,0]]
+ ["Heatwave",.04,.28,0,36,.0011,0],["Spring mist",.45,.12,.09,13,.005,0],
+ ["Tropical storm",1,1.35,1.,26,.0041,1],["Pacific swell",.22,1.05,0,21,.00061,0],
+ ["Monsoon",.94,.72,.86,27,.0036,0],["Sunbreaks",.41,.44,.14,18,.00041,0],
+ ["Alpine powder",.65,.36,.49,-11,.0026,0],["Offshore breeze",.075,.52,0,24,.00033,0]]
 var index=0
 var hour=9.4
 var remaining=105.
@@ -82,15 +85,15 @@ func tick(game,dt):
  var dusk=1.-smoothstep(.03,.46,abs(sun.y))
  var solar=Color("fff6df").lerp(Color("ff9956"),dusk)
  light.light_color=solar.lerp(Color("a3c2f8"),night)
- light.light_energy=(.105*night+1.04*(1.-.26*snow)*daylight*smoothstep(.0,.34,sun.y))*(1.-clouds*.84)+flash*11.
+ light.light_energy=(.18*night+1.04*(1.-.26*snow)*daylight*smoothstep(.0,.34,sun.y))*(1.-clouds*.84)+flash*11.
  var env=world.env
  # Compensate for the extra light returned by fresh snow in full sun.
- env.tonemap_exposure=.72*(1.-.43*snow*daylight*(1.-clouds)*smoothstep(.15,.78,sun.y))
+ env.tonemap_exposure=(.68+.63*night)*(1.-.43*snow*daylight*(1.-clouds)*smoothstep(.15,.78,sun.y))
  env.ambient_light_color=Color("71859e").lerp(Color("bcd0df"),daylight)
- env.ambient_light_energy=.044+daylight*(.19-.06*clouds)
- env.fog_density=mist
+ env.ambient_light_energy=.192+daylight*(.044-.06*clouds)
+ env.fog_density=mist*(.78+.22*clouds)
  env.fog_light_color=Color("0a1626").lerp(Color("baceda").lerp(Color("fac391"),dusk*.61),daylight)
- world.swell=.74+wind*1.78
+ world.swell=.95+wind*1.91
  world.wind=wind
  for material in [env.sky.sky_material,world.sea.material_override]:
   material.set_shader_parameter("sun_dir",sun)
@@ -107,3 +110,4 @@ func tick(game,dt):
   lamp.visible=night>.02
   lamp.light_energy=night*3.9
  world.buildings.tick(game.p,dt,night)
+ if world.coast.airports.inside(game.p):world.buildings.indoor=true

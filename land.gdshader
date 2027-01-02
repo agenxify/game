@@ -15,13 +15,13 @@ varying vec3 p;
 varying vec3 n;
 void vertex(){
  n=NORMAL;
- float d=textureLod(roads,(VERTEX.xz+vec2(2048.5,3288.5))/4097.,0.).r*42.5;
+ float d=textureLod(roads,(VERTEX.xz+vec2(4096.5,7134.5))/8192.,0.).r*42.5;
  VERTEX.y+=snow*mix(.031,.146,smoothstep(4.,8.,d))*smoothstep(.21,.94,n.y)*smoothstep(.0,1.,VERTEX.y);
  p=VERTEX;
 }
 void fragment(){
  vec2 q=p.xz;
- vec2 info=texture(roads,(q+vec2(2048.5,3288.5))/4097.).rg;
+ vec2 info=texture(roads,(q+vec2(4096.5,7134.5))/8192.).rg;
  float d=info.x*42.5;
  float kind=round(info.y*5.);
  float width=kind==4.?2.55:(kind==0.?4.75:3.95);
@@ -29,7 +29,9 @@ void fragment(){
  float variation=texture(meadow,q*.008).g;
  float crag=smoothstep(.08,.36,1.-n.y);
  float port=(1.-smoothstep(38.,74.,abs(q.x)))*smoothstep(405.,465.,q.y)*(1.-smoothstep(542.,550.,q.y));
- float layer=crag>.5?6.:(p.y<2.+variation*3.&&port<.5?7.:5.);
+ float coast=(1.-smoothstep(3.8,6.1,p.y+variation*.52-.25))*mix(.18,1.,max(smoothstep(405.,450.,q.y),1.-smoothstep(2.4,4.7,p.y)));
+ float dune=smoothstep(2350.,3000.,q.x)*(1.-smoothstep(-3000.,-1940.,q.y))*(1.-smoothstep(158.,204.,p.y));
+ float layer=crag>.49?6.:(coast>.42&&port<.5?7.:5.);
  vec2 proj=q;
  if(crag>.5)proj+=p.y*n.xz;
  vec3 base=vec3(proj/7.,layer);
@@ -42,7 +44,11 @@ void fragment(){
   surface=vec4(diffuse.rgb*(layer==5.?vec3(.29,.54,.34):vec3(.68))*mix(.81,1.14,variation),normalmap.a);
   relief=vec4(normalmap.rg,diffuse.a,.96);
  }
- if(layer==7.)surface.rgb=mix(surface.rgb,vec3(.67,.52,.33),.51);
+ if(layer==7.)surface.rgb=mix(surface.rgb,vec3(.83,.63,.38)*(.76+.49*relief.z),.62);
+ if(layer==5.)surface.rgb=mix(surface.rgb,vec3(.47,.22,.096)*(.76+.4*variation),dune*.93);
+ if(layer==6.)surface.rgb*=.52+.37*texture(meadow,proj*.026).r;
+ float patch=smoothstep(0.,.5,variation);
+ surface.rgb*=mix(.84,1.21,patch);
  float road=1.-smoothstep(width-.21,width+.27,d+relief.b*.32-.16);
  vec3 uv=vec3(q/6.,kind);
  vec4 paving=texture(color_maps,uv);
@@ -60,7 +66,7 @@ void fragment(){
  surface=mix(surface,texture(color_maps,blocks),plaza);
  relief=mix(relief,texture(relief_maps,blocks),plaza);
  float tyre=(1.-smoothstep(.06,.4,abs(d-1.36)))*road;
- float amount=smoothstep(.0,.38,max(snow,smoothstep(117.,182.,p.y))*1.24+variation*.26-relief.z*.39-.1*road-.19*tyre)*smoothstep(.24,.82,n.y);
+ float amount=smoothstep(.0,.38,max(snow,smoothstep(238.,351.,p.y+variation*87.+38.*sin(q.x*.014+sin(q.y*.012))))*1.24+variation*.26-relief.z*.39-.1*road-.19*tyre)*smoothstep(.43,.84,n.y);
  vec2 mark=(q-track_origin)/64.+.5;
  float rut=texture(tracks,mark).r*(1.-smoothstep(.41,.49,max(abs(mark.x-.5),abs(mark.y-.5))));
  amount*=1.-rut*.67;
@@ -69,8 +75,12 @@ void fragment(){
  relief=mix(relief,texture(relief_maps,ice),amount);
  float water=max(wet,1.-smoothstep(.05,1.4,p.y))*(1.-amount);
  float puddle=smoothstep(.41,.84,water+.52*variation-relief.b*.53)*(1.-crag);
- if(q.x>-770.&&q.x<180.&&q.y>-650.&&q.y<420.){
-  surface.rgb=mix(surface.rgb,vec3(.26,.275,.29)*(.71+.35*cover.r),smoothstep(4.5,5.,d)*(1.-smoothstep(8.,9.,d))*(1.-amount));
+ if(q.x>-1540.&&q.x<350.&&q.y>-1880.&&q.y<460.){
+  vec2 tiles=abs(fract(q*.58)-.5);
+  float seam=smoothstep(.473,.499,max(tiles.x,tiles.y));
+  float kerb=1.-smoothstep(.08,.23,abs(d-5.04));
+  vec3 cement=vec3(.41,.415,.398)*(.74+.36*cover.r-.27*seam+.38*kerb);
+  surface.rgb=mix(surface.rgb,cement,smoothstep(4.64,4.9,d)*(1.-smoothstep(8.96,9.13,d))*(1.-amount));
  }
  ALBEDO=surface.rgb*relief.a*.78*(1.-.39*water);
  ROUGHNESS=mix(surface.a*(1.-water*.47),.09,puddle);

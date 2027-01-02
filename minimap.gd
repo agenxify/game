@@ -21,7 +21,7 @@ func _draw():
  for v in game.fleet:
   var q=(game.location(v)-game.p)*R/reach
   if q.length()<R-4:draw_circle(C+q,2.8,Color("ff9864"))
- for point in [Vector2(-15,496),Vector2(18,496),Vector2(19,454),Vector2(-1318,-304),Vector2(1362,-534)]:
+ for point in [Vector2(-25,445),Vector2(25,445),Vector2(25,378),Vector2(-2572,-1258),Vector2(2808,-1718)]:
   var pos=(point-game.p)*R/reach
   if pos.length()<R-5:draw_circle(C+pos,3.4,Color("49e8dc"))
  for unit in game.combat.police:

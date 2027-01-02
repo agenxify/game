@@ -103,7 +103,7 @@ func tick(game,dt):
  hail.visible=outdoors and c.index==24
  flakes.visible=outdoors and c.rain>.025 and ice>.02
  flakes.mesh.material.albedo_color=Color(.95,.97,1.,ice*c.rain)
- gnats.visible=outdoors and game.p.distance_to(Vector2(1510,365))<230 and game.altitude<2 and c.rain<.2
+ gnats.visible=outdoors and game.p.distance_to(Vector2(3020,172))<230 and game.altitude<2 and c.rain<.2
  dust.visible=outdoors and c.daylight>.6 and c.rain<.01 and game.ride<0
  if game.ride<0:
   engine.volume_db=-80

@@ -5,14 +5,18 @@ uniform float drift=0.;
 vec3 horizon(sampler2D atlas,vec3 ray){
  float y=clamp(ray.y,0.,1.);
  vec2 uv=vec2(atan(ray.x,ray.z)/TAU+.5+drift,.42-.41*y);
- vec3 clouds=texture(atlas,uv).rgb;
- clouds=mix(texture(atlas,uv+vec2(.23,0.)).rgb,clouds,smoothstep(.05,.14,abs(fract(uv.x)-.5)));
+ // Wrap the second panorama away from the longitude seam. Avoid implicit
+ // gradient spikes when neighboring pixels straddle -PI and PI.
+ vec3 clouds=textureLod(atlas,uv,0.).rgb;
+ float seam=abs(atan(ray.x,-ray.z));
+ vec2 alternate=vec2(atan(-ray.x,-ray.z)/TAU+.58+drift,uv.y);
+ clouds=mix(textureLod(atlas,alternate,0.).rgb,clouds,smoothstep(.08,.44,seam));
  float cloud=smoothstep(.09,.44,clouds.b*.84+cover*.47);
  float sunset=(1.-smoothstep(.0,.39,abs(sun_dir.y)))*day;
- vec3 daylight=mix(vec3(.61,.78,.91),vec3(.032,.234,.62),pow(y,.48));
+ vec3 daylight=mix(vec3(.61,.78,.91),vec3(.017,.187,.63),pow(y,.48));
  daylight=mix(daylight,vec3(1.,.32,.14),sunset*exp(-y*2.8));
- vec3 sky=mix(vec3(.002,.005,.014)+vec3(.012,.017,.026)*(1.-y),daylight,day);
- vec3 haze=mix(vec3(.012,.025,.04),vec3(.83,.85,.88)*(1.-cover*.68),day);
+ vec3 sky=mix(vec3(.022,.047,.105)+vec3(.064,.082,.116)*(1.-y),daylight,day);
+ vec3 haze=mix(vec3(.07,.095,.148),vec3(.83,.85,.88)*(1.-cover*.68),day);
  float sun=length(ray-sun_dir);
  float moon=length(ray+sun_dir);
  sky+=vec3(1.,.83,.56)*day*(.68*exp(-7.*sun)+4.*(1.-smoothstep(.014,.019,sun)));

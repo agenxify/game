@@ -1,6 +1,7 @@
 extends Node3D
 @onready var world=$World
 @onready var cam=$Camera
+var interiors=preload("res://interiors.gd").new()
 var combat=preload("res://combat.gd").new()
 var slip=Vector2.ZERO
 var third=false
@@ -110,10 +111,12 @@ func _ready():
   headlights.append(lamp)
  tracks.bind(world.land)
  traffic.start(self)
+ world.coast.airports.populate(self)
  garage.start()
+ interiors.init(self)
  add_child(combat)
  combat.start(self)
- body=world.model(self,"crew2",Vector3.ZERO)
+ body=world.citizens.person(self,Vector3.ZERO)
  body.scale=Vector3.ONE*.97
  body.visible=false
  recover()
@@ -168,13 +171,13 @@ func say(text,seconds=3.0):
 func snap_camera():
  previous=p
  previous_yaw=yaw
- last_height=fleet[ride].position.y if ride>=0 else world.level(p)+jump
+ last_height=fleet[ride].position.y if ride>=0 else ground()+jump
  update_camera(0.)
 
 func park(i):
  var v=fleet[i]
  var q=offsets[i]
- if i==3 and factory.selected[3]>=2:q=world.coast.AIRFIELDS[0]+Vector2(0,218)
+ if i==3 and factory.selected[3]>=2:q=world.coast.AIRFIELDS[0]+Vector2(-154,731)
  if i==2:q=Vector2(2.96+v.scale.x*1.37,568.+v.scale.z*1.49)
  v.position=Vector3(q.x,world.level(q) if i!=2 else 0,q.y)
  v.rotation=Vector3(0,PI if i==2 else 0,0)
@@ -183,6 +186,7 @@ func park(i):
  headlights[i].visible=false
 
 func recover():
+ interiors.clear()
  slip=Vector2.ZERO
  ride=-1
  speed=0
@@ -210,7 +214,7 @@ func recover():
 func deploy(slot,i):
  recover()
  if slot==3 and i>=2:
-  land_at(world.coast.AIRFIELDS[0]+Vector2(0,218))
+  land_at(world.coast.AIRFIELDS[0]+Vector2(-154,731))
   replace(slot,i,p,0.)
   board(slot)
   return
@@ -248,6 +252,9 @@ func board(slot):
  elif ride==3:say("Space   Ascend      Ctrl   Descend      WASD   Fly",4)
  else:say(factory.title(slot,factory.selected[slot]),2.)
 
+func ground():
+ return interiors.elevation if interiors.storey else world.level(p)
+
 func action(use=false):
  if ride>=0:
   if use:
@@ -272,6 +279,15 @@ func action(use=false):
     say("Pull alongside a pier or beach.")
   return ""
 
+ for i in [2,3]:
+  var dock=world.piers[i][0]
+  if p.distance_to(dock+Vector2(0,10))<3.6:
+   if use:
+    replace(2,2,dock+Vector2(0,18),PI)
+    board(2)
+   return "E   Launch harbor boat"
+ var service=interiors.action(use)
+ if service!="" or interiors.storey:return service
  for actor in world.people:
   if actor.get_meta("down",false):continue
   if actor!=world.crew and p.distance_to(location(actor))<3.:
@@ -296,7 +312,13 @@ func action(use=false):
  return ""
 
 func _input(event):
+ if world.coast.airports.departure_time>=0:
+  if event is InputEventKey and event.pressed and event.keycode==KEY_SPACE:world.coast.airports.fly(self,10.)
+  return
  if event is InputEventKey and event.pressed and not event.echo:
+  if interiors.marker.visible:
+   interiors.handle(event.keycode)
+   return
   if garage.visible:
    garage.handle(event.keycode)
    return
@@ -317,7 +339,7 @@ func _input(event):
    KEY_B:
     mute=not mute
     AudioServer.set_bus_mute(0,mute)
-   KEY_H,KEY_F8:
+   KEY_H:
     if playing:
      world.textures(4096 if world.texture_size==2048 else 2048)
      say("Terrain textures   %d px"%world.texture_size,2)
@@ -350,7 +372,7 @@ func _input(event):
    KEY_E:
     if playing:action(true)
    KEY_V:
-    if playing and ride<0:
+    if playing and ride<0 and not interiors.storey:
      var offer=garage.neighbor()
      if offer>=0:garage.open("Private sale",offer)
    KEY_J:
@@ -400,9 +422,9 @@ func move_player(dt,f,s):
   for axis in 2:
    var q=p
    q[axis]+=velocity[axis]*dt
-   var valid=world.allowed(q) and not traffic.blocked(q)
+   var valid=interiors.allowed(q) if interiors.storey else world.allowed(q) and not traffic.blocked(q)
    for i in fleet.size():
-    if q.distance_to(location(fleet[i]))<(.62 if i==1 else 1.33):valid=false
+    if not interiors.storey and q.distance_to(location(fleet[i]))<(.62 if i==1 else 1.33):valid=false
    if valid:p=q
    else:
     impact(abs(velocity[axis]))
@@ -427,7 +449,7 @@ func move_player(dt,f,s):
    var surface=world.surface(p)
    var road=world.road(p)<5
    var ground=[1.,.75,.82,.84,.66][surface] if road else .49
-   grip=ground*(1.-.38*maxf(climate.snow,smoothstep(117.,182.,world.level(p)))-.14*climate.wet)
+   grip=ground*(1.-.38*maxf(climate.snow,smoothstep(192.,302.,world.level(p)))-.14*climate.wet)
    top*=sqrt(grip)
    thrust*=grip
    grade=(world.level(p+front)-world.level(p-front))*.5
@@ -436,7 +458,7 @@ func move_player(dt,f,s):
    var plane=factory.selected[3]>=2
    if plane and speed<22:lift=-1.
    flight=lerpf(flight,lift*(23. if plane else 14.),1.-exp(-dt*4.))
-   altitude=clampf(altitude+flight*dt,0.,490.)
+   altitude=clampf(altitude+flight*dt,0.,1350.)
    if not plane and altitude<.7:
     f=0
     speed=0.
@@ -472,7 +494,7 @@ func move_player(dt,f,s):
    var q=p+motion*dt/sub
    var valid=world.allowed(q,ride==2,true)
    if ride==3:
-    valid=abs(q.x)<3600 and abs(q.y+1240)<3600
+    valid=abs(q.x)<4700 and abs(q.y+3038)<4700
     if not world.allowed(q,false,true):altitude=maxf(altitude,8.)
    elif ride<2:
     var width=.91 if ride==0 else .34
@@ -508,8 +530,17 @@ func move_player(dt,f,s):
   var h=world.level(p)
   if ride==2:h=world.wave(p,clock)
   if ride==3:h=maxf(0.,h)+altitude
-  suspension+=((h-v.position.y)*220-suspension*21)*dt
-  v.position=Vector3(p.x,maxf(h-.05,v.position.y+suspension*dt),p.y)
+  if ride==2:
+   var span=v.scale.z*2.05
+   var fore=world.wave(p+front*span,clock)
+   var aft=world.wave(p-front*span,clock)
+   var displacement=sqrt(v.scale.x)
+   h=h*.55+(fore+aft)*.225
+   suspension+=((h-v.position.y)*81./displacement-suspension*13./sqrt(displacement))*dt
+   v.position=Vector3(p.x,clampf(v.position.y+suspension*dt,h-.41,h+.65),p.y)
+  else:
+   suspension+=((h-v.position.y)*220-suspension*21)*dt
+   v.position=Vector3(p.x,maxf(h-.05,v.position.y+suspension*dt),p.y)
   v.rotation.y=yaw
   var lateral=front.orthogonal()
   var bank=atan((world.level(p+lateral)-world.level(p-lateral))*.5)
@@ -537,7 +568,7 @@ func move_player(dt,f,s):
 func update_camera(dt):
  var alpha=Engine.get_physics_interpolation_fraction() if dt>0 else 1.
  var q=previous.lerp(p,alpha)
- var h=lerpf(last_height,world.level(p)+jump if ride<0 else fleet[ride].position.y,alpha)
+ var h=lerpf(last_height,ground()+jump if ride<0 else fleet[ride].position.y,alpha)
  var tilt=pitch-kick*.044
  var roll=0.
  var look_yaw=yaw
@@ -581,6 +612,9 @@ func update_camera(dt):
  $Camera/Torch.light_energy=0 if ride>=0 else 3.3
 
 func _process(dt):
+ if world.coast.airports.departure_time>=0:
+  world.coast.airports.fly(self,dt)
+  return
  if not playing:return
  # Apply unscaled device motion on rendered frames. Never recenter during mouse input.
  var turn=look*(1.-exp(-dt*68.))
@@ -601,7 +635,7 @@ func _physics_process(dt):
  if not playing:return
  previous=p
  previous_yaw=yaw
- last_height=world.level(p)+jump if ride<0 else fleet[ride].position.y
+ last_height=ground()+jump if ride<0 else fleet[ride].position.y
  clock+=dt
  message-=dt
  if message<0:caption.text=""
@@ -610,7 +644,8 @@ func _physics_process(dt):
  var f=int(Input.is_key_pressed(KEY_W))-int(Input.is_key_pressed(KEY_S))
  var s=int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
  move_player(dt,f,s)
- body.position=world.placement(p)+Vector3.UP*jump
+ interiors.tick()
+ body.position=Vector3(p.x,ground()+jump,p.y)
  body.rotation.y=yaw+PI
  for i in 2:
   var leg=body.get_child(i+1)
@@ -620,6 +655,7 @@ func _physics_process(dt):
   leg.position.y=.93*(1-cos(leg.rotation.x))
   body.find_child("Arm%d"%i,true,false).rotation.x=-.32*phase
  world.coast.tick(self,dt)
+ world.coast.airports.tick(self)
  combat.tick(dt)
  garage.tick()
  tracks.tick(self,dt)
