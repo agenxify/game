@@ -129,6 +129,15 @@ func build(lot,world):
   for j in n:lot.levels.append([center,r])
   var node=stamp(upper,section(n,style,family,home),Vector3(center.x,y,center.y),1900 if high else 1280)
   node.scale=Vector3(r.x/16.,1.,r.y/12.)
+  # Inset inside the solid core. Hiding the upper shell for a lift
+  # visit also hides its occluder, leaving the playable floor visible.
+  if not home:
+   var blocker=OccluderInstance3D.new()
+   var core=BoxOccluder3D.new()
+   core.size=Vector3(2.*r.x-.5,n*3.65-.4,2.*r.y-.5)
+   blocker.occluder=core
+   blocker.position=node.position+Vector3.UP*(n*1.825)
+   upper.add_child(blocker)
   remaining-=n
   y+=3.65*n
   count+=1

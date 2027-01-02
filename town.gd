@@ -190,6 +190,7 @@ func routines(game,dt):
  for row in residents:
   var lot=row[0]
   var actor=row[1]
+  if lot.q.distance_squared_to(game.p)>19600:continue
   if actor.get_meta("down",false) or actor.get_meta("fleeing",false):continue
   var p=game.location(actor)
   var distance=game.p.distance_to(p)
@@ -199,7 +200,7 @@ func routines(game,dt):
   var target=front_door(lot,-2.15 if shelter else (1.75+maxf(0.,sin(phase))*3.2))
   var walking=target.distance_to(p)>.06
   var q=p.move_toward(target,dt*1.29)
-  if walking and w.allowed(q) and not game.traffic.blocked(q):
+  if walking and w.footpath(q) and not game.traffic.blocked(q):
    actor.position=w.placement(q)
    actor.rotation.y=lerp_angle(actor.rotation.y,atan2(q.x-p.x,q.y-p.y),1.-exp(-dt*6))
   else:walking=false

@@ -2,6 +2,9 @@ extends Control
 var game
 const C=Vector2(117,600)
 const R=84.
+var anchor=Vector2.INF
+var radius=0.
+var blocks=PackedVector2Array()
 func _draw():
  if not game:return
  if not material:
@@ -15,8 +18,15 @@ func _draw():
  draw_circle(C,R+4,Color("132526d9"))
  draw_rect(Rect2(C-Vector2.ONE*R,Vector2.ONE*R*2),Color("ff00ff"))
  draw_circle(C,R,Color("eedcb5b4"),false,1.4,true)
- for lot in game.world.buildings.lots:
-  var q=(lot.q-game.p)*R/reach
+ # Keep a margin for driving and zooming between queries.
+ if game.p.distance_to(anchor)+reach>radius or radius>reach+192.:
+  anchor=game.p
+  radius=reach+96.
+  blocks.clear()
+  for lot in game.world.buildings.lots:
+   if lot.q.distance_squared_to(anchor)<radius*radius:blocks.append(lot.q)
+ for center in blocks:
+  var q=(center-game.p)*R/reach
   if q.length()<R-6:draw_rect(Rect2(C+q-Vector2(2,2),Vector2(4,4)),Color("c8b588"))
  for v in game.fleet:
   var q=(game.location(v)-game.p)*R/reach

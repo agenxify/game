@@ -10,6 +10,10 @@ If you already have a complete **Solana Coast** or **Island Roads 4K** project, 
 
 ## Driving and lighting
 
+The performance update keeps the 100 civilian models in rotation, with up to 26 roaming pedestrians around the player. They follow sidewalks or walk in open areas and keep a buffer from vehicle lanes, even while fleeing. Named residents, shop staff and police are separate. Pursuing officers can enter traffic. All traffic routes remain active during the day. Distant cars advance in batches and nearby vehicles update every physics tick.
+
+The renderer uses the enclosed sections of towers to skip hidden geometry. Wet streets and coastal water keep their reflections. On dry land away from water the second camera can sleep. Sound effects and minimap queries reuse cached data.
+
 ![Wet pavement at night in Meridian](screens/wet.png)
 
 To see the reflections, use **T** to reach dusk, **Y** to select rain and **U** to hold the weather. Give the road time to get wet. Near the shops, look for neon reflections breaking up over exposed asphalt, small ripples and spray from moving tires. High quality is on by default. **Q** switches to Performance if the second camera costs too much on your GPU.

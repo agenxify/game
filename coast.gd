@@ -17,6 +17,7 @@ var parked=[]
 var lampposts=[]
 var airports=preload("res://airports.gd").new()
 var t=0.
+var signal_states=[-1,-1]
 
 func bridge(q):
  return q.x>=110 and q.x<=1870 and minf(abs(q.y+1758),abs(q.y+3678))<6.1
@@ -332,15 +333,21 @@ func tick(g,dt):
  palm_material.set_shader_parameter("wind",g.climate.wind)
  for i in 2:
   var state=0 if red(i) else (1 if fmod(t,9.)>6.9 else 2)
+  if signal_states[i]==state:continue
+  signal_states[i]=state
   for j in 3:
    var c=Color(["ff351b","ffb612","21ee7b"][j])
    var m=light_materials[i*3+j]
    m.albedo_color=c if j==state else c*.065
    m.emission=c*2.7 if j==state else Color.BLACK
+ const ROOSTS=[Vector2(0,542),Vector2(3020,172),Vector2(-1340,-5418),Vector2(2200,-1750)]
  for i in birds.size():
   var node=birds[i]
+  var close=g.p.distance_squared_to(ROOSTS[i%4])<580.*580.
+  if node.visible!=close:node.visible=close
+  if not close:continue
   var angle=t*.134+i
-  var q=Vector2.from_angle(angle)*(25+i%7*9)+[Vector2(0,542),Vector2(3020,172),Vector2(-1340,-5418),Vector2(2200,-1750)][i%4]
+  var q=Vector2.from_angle(angle)*(25+i%7*9)+ROOSTS[i%4]
   node.position=Vector3(q.x,24+maxf(world.level(q),0)+sin(t+i)*3,q.y)
   node.rotation.y=-angle+PI
   for j in 2:node.get_child(j).rotation.z=(1-2*j)*sin(5*t+i)*.55

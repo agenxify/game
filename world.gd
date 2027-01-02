@@ -27,6 +27,7 @@ var center=Vector2.ZERO
 var cache={}
 
 func _ready():
+ get_viewport().use_occlusion_culling=true
  env.background_mode=Environment.BG_SKY
  env.sky=Sky.new()
  env.sky.process_mode=Sky.PROCESS_MODE_REALTIME
@@ -95,6 +96,11 @@ func road(q):
  var j=roundi(q.y+7134)
  if i<0 or j<0 or i>8191 or j>8191:return 100.
  return road_data[2*(j*8192+i)]/6.
+
+# Road distance is rounded to a one metre grid. Reserve the widest lane,
+# the sample error, a shoulder and the pedestrian's body radius.
+func footpath(q:Vector2)->bool:
+ return road(q)>=6. and not coast.bridge(q) and allowed(q)
 
 func surface(q):
  var i=clampi(roundi(q.x+4096),0,8191)
@@ -370,12 +376,20 @@ func build():
  streets.build(self)
  coast.build(self)
  for i in 9:
-  var spot=Vector2(-5.36,539) if i==0 else buildings.front_door(buildings.nearest_home(HUBS[i]),1.7)
+  var spot=Vector2(-6.6,539) if i==0 else buildings.front_door(buildings.nearest_home(HUBS[i]),1.7)
   resident(spot,i,data.exchanges[i][0])
  crew=people[0]
  forest(rng)
 
 func resident(spot,index,title):
+ if road(spot)<6.:
+  for radius in range(1,17):
+   if road(spot)>=6.:break
+   for i in 12:
+    var candidate=spot+Vector2.from_angle(i*TAU/12.)*radius
+    if footpath(candidate):
+     spot=candidate
+     break
  var actor=citizens.person(harbor,placement(spot))
  actor.set_meta("story",index%9)
  actor.set_meta("title",title)

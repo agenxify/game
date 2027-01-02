@@ -55,6 +55,8 @@ var clock=0.
 var jump=0.
 var vertical=0.
 var ui_timer=0.
+var surf_sample=Vector2.INF
+var coast_distance=68.
 
 func label(node,where,size):
  $UI.add_child(node)
@@ -688,8 +690,10 @@ func _physics_process(dt):
   boat.rotation.x=(world.wave(q+bow,clock)-world.wave(q-bow,clock))*.5
   boat.rotation.z=(world.wave(q+bow.orthogonal(),clock)-world.wave(q-bow.orthogonal(),clock))*.5
  world.sea.material_override.set_shader_parameter("wake",Vector4(p.x,p.y,yaw,clampf(abs(speed)/14,0,1) if ride==2 else 0))
- var coast_distance=68.
- for i in 8:
-  for radius in [8.,21.,39.,59.]:
-   if radius<coast_distance and world.floor_at(p+Vector2.from_angle(PI*i/4)*radius)<0:coast_distance=radius
+ if surf_sample.distance_squared_to(p)>1.:
+  surf_sample=p
+  coast_distance=68.
+  for i in 8:
+   for radius in [8.,21.,39.,59.]:
+    if radius<coast_distance and world.floor_at(p+Vector2.from_angle(PI*i/4)*radius)<0:coast_distance=radius
  rumble.volume_db=-3.-minf(65.,coast_distance*.74+altitude)

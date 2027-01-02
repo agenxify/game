@@ -17,6 +17,10 @@ var stars=0
 var heat=0.
 var life=100.
 var population=[]
+const WALKERS=100
+const LOCAL_LIMIT=26
+var cursor=0
+var walkers=[]
 var police=[]
 var shots=[]
 var marks=[]
@@ -48,8 +52,8 @@ func start(g):
  flash.light_color=Color("ffb649")
  flash.omni_range=5
  flash.visible=false
- for i in 108:
-  var officer=i>=100
+ for i in WALKERS+8:
+  var officer=i>=WALKERS
   var actor=g.world.model(self,"crew%d"%(i%3),Vector3.ZERO) if officer else g.world.citizens.person(self,Vector3.ZERO)
   if officer:
    var b=B.new()
@@ -262,6 +266,57 @@ func animate(dt):
    ammo=weapons[current].cap
    magazines[current]=ammo
 
+func refresh_walkers():
+ var w=game.world
+ for i in range(walkers.size()-1,-1,-1):
+  var actor=walkers[i]
+  if game.location(actor).distance_squared_to(game.p)>149.*149. and not actor.get_meta("down",false):
+   actor.visible=false
+   walkers.remove_at(i)
+ # Reuse the full cast, with a bounded number of arrivals per update.
+ var arrivals=0
+ for attempt in 36:
+  if walkers.size()>=LOCAL_LIMIT or arrivals>=4:break
+  var q=game.p+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(38.,127.)
+  var d=w.road(q)
+  if d<6. or (d>8.5 and attempt%5!=0):continue
+  if not w.footpath(q) or w.buildings.near_lot(q,.6) or game.traffic.blocked(q):continue
+  if crowded(q,null,64.):continue
+  var actor=population[cursor]
+  cursor=(cursor+1)%WALKERS
+  if actor.visible:continue
+  actor.position=w.placement(q)
+  actor.set_meta("heading",rng.randf()*TAU)
+  actor.set_meta("turn_at",0.)
+  actor.visible=true
+  actor.reset_physics_interpolation()
+  walkers.append(actor)
+  arrivals+=1
+
+func crowded(q,actor,r2):
+ for other in walkers:
+  if other!=actor and q.distance_squared_to(game.location(other))<r2:return true
+ return false
+
+func follow_path(actor,q,f,panic):
+ if game.clock<actor.get_meta("turn_at",0.) and not panic:return f
+ var w=game.world
+ var d=w.road(q)
+ if d<10.:
+  var normal=Vector2(w.road(q+Vector2.RIGHT)-w.road(q-Vector2.RIGHT),w.road(q+Vector2.DOWN)-w.road(q-Vector2.DOWN)).normalized()
+  if normal!=Vector2.ZERO:
+   var along=normal.orthogonal()
+   if along.dot(f)<0.:along=-along
+   f=(along+normal*clampf((7.-d)*.44,-.7,.7)).normalized()
+ for turn in [0.,PI*.5,-PI*.5,PI]:
+  var dir=f.rotated(turn)
+  var ahead=q+dir*1.55
+  if not w.footpath(ahead) or crowded(ahead,actor,2.25):continue
+  actor.set_meta("heading",dir.angle())
+  actor.set_meta("turn_at",game.clock+rng.randf_range(.35,.73))
+  return dir
+ return Vector2.ZERO
+
 func tick(dt):
  seconds-=dt
  recoil*=exp(-dt*19)
@@ -281,23 +336,24 @@ func tick(dt):
  if seconds<=0:
   seconds=.17
   update_ui()
-  for i in population.size():
+  refresh_walkers()
+  for i in range(WALKERS,population.size()):
    var a=population[i]
    if a.get_meta("down",false):continue
-   var officer=a.get_meta("officer")
-   if officer and i-100>=stars+int(danger)*3:
+   if i-WALKERS>=stars+int(danger)*3:
     a.visible=false
     continue
-   if a.visible and game.location(a).distance_to(game.p)<(105 if officer else 149):continue
+   if a.visible and game.location(a).distance_to(game.p)<105:continue
    a.visible=false
    for j in 7:
-    var q=game.p+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(25 if officer else 37,61 if officer else 129)
-    if not game.world.allowed(q) or (not officer and game.world.road(q)>11 and not (q.y>490 and abs(q.x)<480)):continue
+    var q=game.p+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(25,61)
+    if not game.world.footpath(q):continue
     a.position=game.world.placement(q)
     a.visible=true
+    a.reset_physics_interpolation()
     a.set_meta("heading",rng.randf()*TAU)
     break
- for a in population+guards+game.world.people:
+ for a in walkers+police+guards+game.world.people:
   if a.get_meta("down",false):
    if game.clock>=a.get_meta("revive"):
     a.set_meta("down",false)
@@ -315,14 +371,14 @@ func tick(dt):
    game.speed*=.76
    continue
   var panic=stars>0 and d<28 and not officer
-  a.set_meta("fleeing",panic)
+  if panic!=a.get_meta("fleeing",false):a.set_meta("fleeing",panic)
   if a.has_meta("home"):
    var home=a.get_meta("home")
    if stars==0 or d>62:
     a.position=game.world.placement(q.move_toward(home,dt*2))
     if d<9:a.rotation.y=lerp_angle(a.rotation.y,atan2(delta.x,delta.y),1-exp(-dt*2))
     continue
-  elif not panic and not a.has_meta("heading"):continue
+  elif not panic and a.has_meta("story"):continue
   var f=delta.normalized() if officer else (-delta.normalized() if panic else Vector2.from_angle(a.get_meta("heading",0.)))
   if officer and not game.interiors.storey and d<16 and game.altitude<4 and game.clock>a.get_meta("attack",0.):
    var clear=true
@@ -334,10 +390,13 @@ func tick(dt):
     game.fx.tone_pitch(246,41,.2,.25)
     life-=4.+stars
     game.kick=.24
+  if not officer:f=follow_path(a,q,f,panic)
   var next=q+f*dt*(4.9 if officer or panic else 1.37)
-  if game.world.allowed(next) and not game.traffic.blocked(next) and (officer or panic or game.world.road(next)<12):
+  if f!=Vector2.ZERO and (game.world.allowed(next) if officer else game.world.footpath(next)) and not game.traffic.blocked(next):
    if not officer or d>4:a.position=game.world.placement(next)
-  else:a.set_meta("heading",rng.randf()*TAU)
+  else:
+   a.set_meta("turn_at",0.)
+   a.set_meta("heading",(-f).angle())
   a.rotation.y=lerp_angle(a.rotation.y,atan2(f.x,f.y),1.-exp(-dt*7))
   for j in 2:
    var leg=a.get_child(j+1)

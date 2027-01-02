@@ -35,6 +35,7 @@ func init(g):
   g.cam.attributes=CameraAttributesPractical.new()
  g.cam.attributes.exposure_multiplier=1.
  mirror.name="SurfaceMirror"
+ mirror.use_occlusion_culling=true
  mirror.render_target_update_mode=SubViewport.UPDATE_DISABLED
  mirror.positional_shadow_atlas_size=0
  mirror.size=Vector2i(640,360)
@@ -92,11 +93,30 @@ func lens_motion(g,dt):
  var follow=g.ride==0 and not g.cabin
  lag=lerpf(lag,clampf(g.chassis.yaw_rate*.079,-.131,.131) if follow else 0.,weight)
 
+var coastal_cells={}
+
+# Water planar contribution fades to zero at 210 m. Account for the
+# camera offset, terrain LOD and the entire cell before skipping a pass.
+func water_in_range(w,q):
+ var cell=Vector2i(((q-w.MID+Vector2.ONE*w.HALF)/64.).floor())
+ if coastal_cells.has(cell):return coastal_cells[cell]
+ var x=cell.x*16
+ var y=cell.y*16
+ if x<80 or y<80 or x+96>=w.GRID or y+96>=w.GRID:return true
+ for row in range(y-80,y+97):
+  var offset=row*w.GRID+x
+  for i in range(offset-80,offset+97):
+   if w.heights[i]<1.5:
+    coastal_cells[cell]=true
+    return true
+ coastal_cells[cell]=false
+ return false
+
 func reflect_scene(g,outdoors):
  var w=g.world
  var ground=w.level(g.p)
  var road=outdoors and g.climate.wet>.045 and g.ride!=2 and w.road(g.p)<36. and ground>0.
- var ocean=outdoors and not road and ground<6.
+ var ocean=outdoors and not road and ground<6. and water_in_range(w,g.p)
  var on=w.ultra and w.coast.airports.departure_time<0 and (road or ocean) and g.altitude<55 and g.interiors.storey==0
  var height=ground if road else 0.
  var plane_normal=Vector3.UP
@@ -123,7 +143,7 @@ func reflect_scene(g,outdoors):
 
 func contact(g):
  var i=0
- for actor in g.fleet+g.traffic.active.map(func(c):return c.node)+g.world.people+g.combat.population+[g.interiors.host,g.body]:
+ for actor in g.fleet+g.traffic.active.map(func(c):return c.node)+g.world.people+g.combat.walkers+g.combat.police+[g.interiors.host,g.body]:
   if i>=pool.size():break
   if not actor.visible or actor.position.distance_squared_to(g.cam.position)>1600:continue
   var slot=g.fleet.find(actor)

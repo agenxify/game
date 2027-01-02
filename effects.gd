@@ -30,7 +30,8 @@ func particles(n,size,color,gravity,life):
  f.emitting=true
  return f
 
-func tone_pitch(hz,end,length,gain):
+var tones={}
+func make_tone(hz,end,length,gain):
  var stream=AudioStreamWAV.new()
  stream.format=AudioStreamWAV.FORMAT_16_BITS
  stream.mix_rate=16000
@@ -43,13 +44,21 @@ func tone_pitch(hz,end,length,gain):
   phase+=lerpf(hz,end,t)*TAU/16000
   bytes.encode_s16(i*2,int(gain*minf(1,t*60)*exp(-6*t)*sin(phase)*32000))
  stream.data=bytes
+ return stream
+
+func tone_pitch(hz,end,length,gain):
+ var key=Vector4(hz,end,length,gain)
+ if not tones.has(key):tones[key]=make_tone(hz,end,length,gain)
  var player=AudioStreamPlayer.new()
  add_child(player)
- player.stream=stream
+ player.stream=tones[key]
  player.finished.connect(player.queue_free)
  player.play()
 
 func _ready():
+ # Prepare long thunder and impact sounds outside the physics loop.
+ for args in [[84,23,4,.39],[107,20,.91,.81],[280,27,.34,.64],[130,27,.34,.64],[110,28,.37,.32]]:
+  tones[Vector4(args[0],args[1],args[2],args[3])]=make_tone.callv(args)
  gnats=particles(33,Vector3(.021,.012,.014),Color(.13,.12,.085,.74),Vector3(0,.06,0),3.)
  gnats.emission_box_extents=Vector3(6,.7,6)
  gnats.initial_velocity_min=.3

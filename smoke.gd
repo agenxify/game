@@ -48,6 +48,8 @@ func run():
  game.climate.wet=0.
  game.optics.update(game)
  check(not w.land.get_shader_parameter("mirror_active"),"Dry road")
+ check(game.optics.water_in_range(w,Vector2(0,541)),"Coastal reflections")
+ check(game.get_viewport().use_occlusion_culling,"Building occlusion")
  var town=w.buildings
  var c=game.climate
  for lot in town.lots:
@@ -147,6 +149,30 @@ func run():
  game.recover()
  game.traffic.tick(game,.016)
  check(game.traffic.active.size()>0,"Day traffic")
+ game.combat.rng.seed=402
+ var observations=0
+ for pos in [Vector2(0,541),Vector2(2,-502),Vector2(-380,-1030)]:
+  game.land_at(pos)
+  for frame in 180:
+   if frame==95 and not game.combat.walkers.is_empty():
+    game.land_at(game.location(game.combat.walkers[0])+Vector2.RIGHT*3.)
+    game.combat.crime(1)
+   game.clock+=1./60.
+   game.traffic.tick(game,1./60.)
+   game.combat.tick(1./60.)
+   town.routines(game,1./60.)
+   for actor in game.combat.walkers:
+    observations+=1
+    check(w.road(game.location(actor))>=6.,"Walker in traffic")
+  check(not game.combat.walkers.is_empty() and game.combat.walkers.size()<=26,"Crowd density")
+  for actor in w.people:check(w.road(game.location(actor))>=6.,"Resident in traffic")
+  check(not game.traffic.active.is_empty(),"Traffic after relocation")
+  var tracked=game.traffic.nearby.size()
+  for batch in game.traffic.remote_groups:tracked+=batch.size()
+  check(tracked==game.traffic.cars.size(),"Traffic scheduling")
+  game.combat.stars=0
+ print("Civilian positions checked ",observations,", issues ",issues.size())
+ game.recover()
  c.hour=23.
  game.traffic.tick(game,.016)
  check(game.traffic.active.is_empty(),"Night traffic")
