@@ -8,6 +8,22 @@ Extract the archive. Open Godot's Project Manager, import the extracted `project
 
 If you already have a complete **Solana Coast** or **Island Roads 4K** project, you can use the smaller update ZIP instead. Make a copy of the old folder. Close Godot and merge the contents of the update into that copy beside `project.godot`, allowing file replacements. Keep the 18 existing `terrain/*.bank` files. Open the copy in Godot. Solana Coast uses its own save, shared across its versions.
 
+## Driving and lighting
+
+![Wet pavement at night in Meridian](screens/wet.png)
+
+To see the reflections, use **T** to reach dusk, **Y** to select rain and **U** to hold the weather. Give the road time to get wet. Near the shops, look for neon reflections breaking up over exposed asphalt, small ripples and spray from moving tires. High quality is on by default. **Q** switches to Performance if the second camera costs too much on your GPU.
+
+For a controlled slide, accelerate on an open stretch, steer with **A** or **D** and tap **Space**. Release the handbrake and steer into the slide to recover. Braking shifts load onto the front axle. Acceleration, turning and wet surfaces affect the available grip. Steering assistance helps catch the rear end after you release the handbrake. **N** toggles the speed blur.
+
+![Driving camera at speed](screens/speed.png)
+
+The project opens in Compatibility. For native skin subsurface scattering, volumetric fog, screen-space ambient occlusion and physical camera attributes, select **Forward+** in the top right of Godot, restart the editor and press **F5**. To try it without changing the project, run `godot --path . --rendering-method forward_plus --rendering-driver vulkan -- --4k` on a Vulkan-capable PC.
+
+Compatibility uses warm skin backlighting, depth-based occlusion and light scattering, and focal-length-based field of view. Both paths include sun shafts, a sky blended with the Venice Sunset HDRI, contact shadows, clear-coat car paint, neon bloom and color grading. Speed blur is a screen effect driven by vehicle motion. The planar reflection pass uses a single reduced-resolution view for either the local road slope or the ocean. Reflections fade with distance and changes in slope. Steep hills and objects outside the reflected view can break the illusion.
+
+## World
+
 ![South Beach and the oceanfront](screens/coast.png)
 
 The release has 1,319 building plots across two main islands and a tropical island. The highest northern peak reaches about 1,066 metres. Houses and towers combine shared building parts, different footprints, setbacks, finishes, roofs and garden layouts. Each visit to an upper floor builds just that level. Stores and airports have different layouts from residential buildings.
@@ -31,7 +47,7 @@ Walk north from the pier. The starting car is on the left, the motorcycle on the
 | Left click, R, wheel or 2, 1 | Fire, reload, cycle weapons, holster |
 | T, Y, Shift+Y, U | Advance three hours, cycle weather, go back a preset, lock or resume forecasts |
 | Home, Esc, B, F11 | Recover at South Beach, pause, mute, toggle fullscreen |
-| H, Q | Toggle 2K and 4K terrain banks, change grass, water reflections and anti-aliasing |
+| H, Q, N | Toggle 2K and 4K terrain banks, High or Performance graphics, speed blur |
 
 Godot reserves **F8** for Stop. Use **H** in play. The 4K switch can pause rendering while the banks load. To start directly in 4K use `godot --path . -- --4k`. All nine terrain material pairs include mipmaps. Machines without the banks use the 512 px fallback set.
 
@@ -66,7 +82,7 @@ Godot reserves **F8** for Stop. Use **H** in play. The 4K switch can pause rende
 
 This is a stylized prototype. The 120 car names identify gameplay profiles across 20 makes. The vehicle meshes share body designs, and performance figures are game tuning values. A bus, tank, 50 motorcycle variants, ten boats, two helicopters and two planes bring the selectable and world fleet to 186. Flight follows terrain. Vehicle collisions, drifting, engine synthesis, AI, gun handling and character animation use simplified models. Dynamic vehicles and pedestrians are local simulations. Day traffic operates from 06:00 to 19:30.
 
-The 20-minute day and 34 weather presets include storms, snow and thaw. Automatic weather changes every 90–178 seconds. Weather affects visibility, ground wetness, snow and grip. Eight wave components control the water surface and the boat's pitch and roll. Sea reflections trace the height field and sky in GL Compatibility. This does not use hardware ray tracing.
+The 20-minute day and 34 weather presets include storms, snow and thaw. Automatic weather changes every 90–178 seconds. Weather affects visibility, ground wetness, snow and grip. Eight wave components control the water surface and the boat's pitch and roll. Sea reflections combine the planar camera with a terrain height-field trace and sky sampling. No hardware ray tracing is required.
 
 The grass and cliff texture pairs from ambientCG are CC0, sourced via [Terrain3D's demo](https://github.com/TokisanGames/Terrain3D/tree/main/project/demo/assets/textures). See [asset credits](art/asset_licenses.txt). The other ground banks use the existing procedural material pipeline.
 
@@ -74,8 +90,9 @@ The grass and cliff texture pairs from ambientCG are CC0, sourced via [Terrain3D
 
 ## Development
 
-- Run `godot --headless --import` and `godot --headless -s smoke.gd` from the project folder. The smoke script covers entrances, selected lift and room journeys, both flight directions, port boat launches, road samples, weather, resident conversations, traffic, camera motion and initial movement of vehicle variants.
+- Run `godot --headless --import` and `godot --headless -s smoke.gd` from the project folder. The smoke script covers entrances, selected lift and room journeys, both flight directions, port boat launches, road samples, weather, resident conversations, traffic, wet and dry road mirrors, speed blur, load transfer, drift recovery, camera motion and initial movement of vehicle variants.
 - `python3 tools/island.py` rebuilds the atlas, terrain and road data with NumPy and SciPy. Run it from the root. The binary files are already included.
+- `chassis.gd` integrates tire forces and yaw. `cinematography.gd` manages the lens, reflected camera, contact shadows and screen effects. See `art/asset_licenses.txt` for the HDRI and material credits.
 - `coast.gd` builds the bridges, ports, signals, base and wildlife. `airports.gd` manages the terminals and passenger flights. `citizens.gd` defines civilian outfits and joints. `architecture.gd` creates the building exteriors and grounds. `interiors.gd` creates upper floors and runs the lifts and shop counters. `garage.gd` manages trading and jobs. `motors.gd` and `fleet.gd` define profiles and vehicle geometry. `combat.gd` manages weapons and character responses.
 - Use `sh tools/bake.sh` to regenerate terrain banks with a C++17 compiler and OpenMP. `godot --headless -s bake.gd` updates the fallback tiles.
 - To export, include all resources and non-resource files matching `terrain/*.bank,terrain/*.bin,terrain/*.tile`. Include the model scenes under `models/` and art files loaded by name.

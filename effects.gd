@@ -1,5 +1,6 @@
 extends Node3D
 var rain
+var mist_spray=[]
 var dust
 var sparks
 var engine=AudioStreamPlayer.new()
@@ -56,6 +57,15 @@ func _ready():
  gnats.spread=165
  flakes=particles(1600,Vector3.ONE*.045,Color(.95,.97,1,.79),Vector3(.35,-2.4,0),3.)
  hail=particles(590,Vector3.ONE*.035,Color(.9,.96,1,.76),Vector3(1,-27,0),1.2)
+ for s in [-1,1]:
+  var spray=particles(128,Vector3(.026,.019,.07),Color(.67,.82,.89,.4),Vector3(0,-8.,0),.49)
+  spray.emission_box_extents=Vector3(.14,.05,.14)
+  spray.initial_velocity_min=1.25
+  spray.initial_velocity_max=4.3
+  spray.spread=28.
+  spray.visible=false
+  spray.local_coords=false
+  mist_spray.append(spray)
  rain=particles(1100,Vector3(.009,.28,.009),Color(.71,.85,.9,.23),Vector3(-3,-32,0),1.2)
  dust=particles(100,Vector3.ONE*.016,Color(1,.88,.66,.28),Vector3(.13,.1,0),4.)
  sparks=particles(34,Vector3(.025,.08,.025),Color(1,.55,.12),Vector3.DOWN*11,.6)
@@ -99,7 +109,20 @@ func tick(game,dt):
   part.gravity.x=-c.wind*3.
  var ice=1.-smoothstep(-.5,2.,c.air)
  rain.visible=outdoors and c.rain>.025 and ice<.98 and c.index!=24
- rain.mesh.material.albedo_color=Color(.71,.85,.9,.28*c.rain*(1.-ice))
+ var headlights=game.cam.get_node("Torch").visible
+ rain.mesh.material.albedo_color=Color(.71,.85,.9,(.31+.21*float(headlights))*c.rain*(1.-ice))
+ for j in 2:
+  var spray=mist_spray[j]
+  var signed_speed=game.speed
+  spray.visible=game.ride in [0,1] and outdoors and c.wet>.17 and absf(signed_speed)>6. and c.snow<.4
+  spray.emitting=spray.visible
+  if spray.visible:
+   var vehicle=game.fleet[game.ride]
+   var s=j*2.-1.
+   spray.global_position=vehicle.to_global(Vector3(s*(.89 if game.ride==0 else .09),.125,1.42 if game.ride==0 else .92))
+   spray.direction=vehicle.global_basis*Vector3(.33*s,.64,signf(signed_speed)).normalized()
+   spray.mesh.material.albedo_color=Color(.66,.8,.91,c.wet*smoothstep(6.,29.,absf(signed_speed))*.42)
+
  hail.visible=outdoors and c.index==24
  flakes.visible=outdoors and c.rain>.025 and ice>.02
  flakes.mesh.material.albedo_color=Color(.95,.97,1.,ice*c.rain)

@@ -95,6 +95,9 @@ func tick(game,dt):
  env.fog_light_color=Color("0a1626").lerp(Color("baceda").lerp(Color("fac391"),dusk*.61),daylight)
  world.swell=.95+wind*1.91
  world.wind=wind
+ world.land.set_shader_parameter("showers",rain*smoothstep(-1.,3.,air))
+ game.factory.paint_shader.set_shader_parameter("night",night)
+ game.factory.paint_shader.set_shader_parameter("wet",wet)
  for material in [env.sky.sky_material,world.sea.material_override]:
   material.set_shader_parameter("sun_dir",sun)
   material.set_shader_parameter("cover",clouds)

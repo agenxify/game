@@ -64,9 +64,13 @@ void fragment(){
   rough=.18;
   METALLIC=.6;
  }else if(ch<.23){
-  EMISSION=COLOR.rgb*(.19+night*(ch<.17?1.42:.42));
+  EMISSION=COLOR.rgb*(.16+night*(ch<.13?3.7:(ch<.17?1.92:.54)));
   rough=.32;
  }
+ float stain=smoothstep(.23,.78,grain.r)*exp(-max(0.,p.y)*.78);
+ base*=1.-.27*stain;
+ AO=clamp(.82+.23*grain.r-.28*stain,.35,1.);
+ rough=clamp(rough+.072*(grain.g-.47),.065,.97);
  ALBEDO=mix(base,vec3(.81,.86,.95),ice);
  ROUGHNESS=rough;
 }

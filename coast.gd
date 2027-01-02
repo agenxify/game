@@ -123,17 +123,19 @@ func streetlights():
  b.box(Vector3(1.34,5.94,0),Vector3(.82,.16,.38),"ffe5b7",Vector3.ZERO,.14)
  var lamp=b.finish(world.buildings.material)
  for u in range(-2160,2521,120):
-  for v in range(-3558,421,60):
-   var q=Vector2(u-6.45,v)
+  for v in range(-3558,421,30):
+   var side=1 if int((v+3558)/30)%2 else -1
+   var q=Vector2(u+6.45*side,v)
    if reserve(q) or world.road(q)<5 or world.road(q)>7 or world.level(q)<1. or world.buildings.near_lot(q,1):continue
    var pos=world.placement(q)
-   put(lamp,pos,546)
-   lampposts.append(pos+Vector3(1.3,5.78,0))
+   put(lamp,pos,546).rotation.y=PI if side>0 else 0.
+   lampposts.append(pos+Vector3(-1.3*side,5.78,0))
    world.streets.block(q,.21)
  for i in 10:
   var bulb=OmniLight3D.new()
   bulb.light_color=Color("ffce8d")
-  bulb.omni_range=15
+  bulb.omni_range=20
+  bulb.omni_attenuation=1.14
   bulb.light_energy=6
   bulb.visible=false
   world.harbor.add_child(bulb)
@@ -322,7 +324,8 @@ func tick(g,dt):
     var lamp=lamps[active]
     lamp.visible=true
     lamp.position=pos
-    lamp.light_energy=7*g.climate.night
+    lamp.light_energy=10.5*g.climate.night
+    lamp.reset_physics_interpolation()
     active+=1
     if active==lamps.size():break
   for j in range(active,lamps.size()):lamps[j].visible=false

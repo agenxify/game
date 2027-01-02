@@ -2,6 +2,8 @@ shader_type spatial;
 #include "res://atmosphere.gdshaderinc"
 uniform sampler2D field:filter_linear,repeat_disable;
 uniform sampler2D dome:source_color,repeat_enable;
+uniform sampler2D reflection_map:source_color,filter_linear,repeat_disable;
+uniform bool mirror_active;
 uniform bool ultra=true;
 uniform float clock;
 uniform float swell=1.;
@@ -57,6 +59,10 @@ void fragment(){
    }
    t=t*1.26+1.;
   }
+ }
+ if(mirror_active){
+  vec2 uv=vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+clamp(slope,-.55,.55)*vec2(.078,.11);
+  reflection=mix(reflection,texture(reflection_map,uv).rgb,.62*(1.-smoothstep(85.,210.,length(VERTEX))));
  }
  vec2 bow=q-wake.xy;
  float trail=dot(bow,vec2(sin(wake.z),cos(wake.z)));

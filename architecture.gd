@@ -141,6 +141,23 @@ func build(lot,world):
  var height=(lot.height-5.2)*rng.randf_range(.34,.94)
  b.box(Vector3((x-wing)*side,5.2+height*.5,-z+.5),Vector3(2*wing,height,4.9),GLASS[style],Vector3.ZERO,.46)
  b.box(Vector3((x-wing)*side,5.2+height,-z+.5),Vector3(2*wing+.83,.38,5.43),stone)
+ if not home:
+  var accent=ACCENT[style]
+  # Aluminum channels, blade sign, canopy tubes and service louvers.
+  var deck=Parts.new()
+  var face=side*(x-1.44)
+  deck.bevel(Vector3(face,6.6,z+1.84),Vector3(.44,5.4,1.62),.16,"1b303a",.81)
+  for s in [-1,1]:
+   deck.box(Vector3(face+s*.23,6.6,z+1.84),Vector3(.064,5.24,1.35),accent,Vector3.ZERO,.105)
+   deck.box(Vector3(s*3.4,3.86,z+3.6),Vector3(.42,.16,.23),accent,Vector3.ZERO,.12)
+   for k in 2:
+    deck.box(Vector3(s*x*.53,3.63+.21*k,z+.94),Vector3(x-.87,.067,.094),accent,Vector3.ZERO,.106)
+   deck.box(Vector3(s*(x-1.06),2.4,z+.39),Vector3(.136,4.72,.13),trim)
+   deck.box(Vector3(s*(x-1.06),2.4,z+.48),Vector3(.067,4.71,.054),accent,Vector3.ZERO,.13)
+  for k in 9:
+   deck.box(Vector3(face,5.+k*.41,z+2.69),Vector3(.36,.085,.11),accent,Vector3.ZERO,.107)
+  deck.bevel(Vector3(0,3.74,z+3.77),Vector3(7.22,.23,.11),.084,accent,.12)
+  stamp(lot.node,deck.finish(material),Vector3.ZERO,290)
  var feature=i%7 if i>4 else [3,2,1,0,5][i]
  if home:
   # Alternating tile roofs and roof gardens with a screened loggia.

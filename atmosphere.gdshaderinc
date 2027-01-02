@@ -1,6 +1,7 @@
 uniform vec3 sun_dir=vec3(.67,.68,-.3);
 uniform float day=1.;
 uniform float cover=.24;
+uniform sampler2D panorama:filter_linear_mipmap,repeat_enable;
 uniform float drift=0.;
 vec3 horizon(sampler2D atlas,vec3 ray){
  float y=clamp(ray.y,0.,1.);
@@ -22,5 +23,13 @@ vec3 horizon(sampler2D atlas,vec3 ray){
  sky+=vec3(1.,.83,.56)*day*(.68*exp(-7.*sun)+4.*(1.-smoothstep(.014,.019,sun)));
  sky+=vec3(.78,.86,1.)*(1.-day)*(.23*exp(-10.*moon)+1.1*(1.-smoothstep(.023,.026,moon)));
  sky+=vec3(.32,.06,.16)*sunset*exp(-abs(y-.17)*7.);
- return mix(sky,haze+clouds*(.14+.54*day),cloud*.97);
+ vec2 coord=vec2(atan(ray.x,ray.z)/TAU+.5+drift*.22,.407-asin(y)*.255);
+ vec3 hdr=min(textureLod(panorama,coord,1.).rgb,vec3(5.));
+ sky=mix(sky,hdr*vec3(.87,.98,1.12),(.19+.43*sunset)*day*smoothstep(.02,.24,y));
+ vec3 result=mix(sky,haze+clouds*(.14+.54*day),cloud*.97);
+ #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+ // Night colors were authored on the sRGB display used by Compatibility.
+ result=mix(pow(max(result,vec3(0.)),vec3(2.2)),result,day);
+ #endif
+ return result;
 }

@@ -7,12 +7,14 @@ const HAIR=["341e19","171619","64412a","b8884b","26242a","946342","45302c","5754
 const TOP=["287278","db784c","eee0cc","d7a745","88424e","516193","249386","7894aa","b7c588","54654f","dfa3a6"]
 const PANTS=["283847","554638","3b546f","c8b495","293136","243546"]
 var prototypes={}
+var skin_mat=ShaderMaterial.new()
 var mat=StandardMaterial3D.new()
 var st
 var sphere
 var index=0
 
 func _init():
+ skin_mat.shader=preload("res://skin.gdshader")
  mat.vertex_color_use_as_albedo=true
  mat.roughness=.74
  mat.cull_mode=BaseMaterial3D.CULL_DISABLED
@@ -61,7 +63,7 @@ func joint(parent,title,at):
 
 func finish(n,reach=110.):
  st.index()
- st.set_material(mat)
+ st.set_material(skin_mat if n.name=="Head" or str(n.name).begins_with("Elbow") or str(n.name).begins_with("Arm") else mat)
  var part=MeshInstance3D.new()
  part.mesh=st.commit()
  n.add_child(part)

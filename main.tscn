@@ -30,7 +30,7 @@ light_energy = 0.95
 shadow_enabled = true
 directional_shadow_max_distance = 235.0
 directional_shadow_blend_splits = true
-shadow_normal_bias = 1.1
-light_angular_distance = 0.42
+shadow_normal_bias = 0.64
+light_angular_distance = 0.62
 
 [node name="UI" type="CanvasLayer" parent="."]

@@ -8,6 +8,7 @@ var grid={}
 var rooms={}
 var arch=preload("res://architecture.gd").new()
 var lamps=[]
+var marquees=[]
 var elapsed=1.
 var indoor=false
 var lots=[]
@@ -46,6 +47,13 @@ func build(world):
    var person=w.resident(front_door(lot,2.3),i/16+1,title)
    residents.append([lot,person])
  mask=ImageTexture.create_from_image(image)
+ for i in 6:
+  var bulb=OmniLight3D.new()
+  world.harbor.add_child(bulb)
+  bulb.omni_range=10.
+  bulb.omni_attenuation=1.31
+  bulb.visible=false
+  marquees.append(bulb)
  for i in 8:
   var light=OmniLight3D.new()
   world.harbor.add_child(light)
@@ -150,7 +158,22 @@ func tick(q,dt,night):
  if elapsed<.22:return
  elapsed=0.
  var i=0
- for lot in grid.get(Vector2i((q/40).floor()),[]):
+ var lit=0
+ var nearby=grid.get(Vector2i((q/40).floor()),[])
+ for lot in nearby:
+  if lot.house or night<.01 or lit>=marquees.size():continue
+  var door=front_door(lot,3.1)
+  var dist=door.distance_to(q)
+  if dist>49.:continue
+  var light=marquees[lit]
+  light.position=Vector3(door.x,lot.node.position.y+3.18,door.y)
+  light.light_color=Color(arch.ACCENT[lot.style])
+  light.light_energy=4.75*night*(1.-smoothstep(34.,49.,dist))
+  light.visible=true
+  light.reset_physics_interpolation()
+  lit+=1
+ for j in range(lit,marquees.size()):marquees[j].visible=false
+ for lot in nearby:
   if lot.q.distance_to(q)>34:continue
   if i+3>lamps.size():break
   for side in [-1,0,1]:

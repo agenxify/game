@@ -13,6 +13,7 @@ const METAL="b9c1be"
 const BUILD=preload("res://geometry.gd")
 var selected=[0,0,0,0]
 var finish=StandardMaterial3D.new()
+var paint_shader=ShaderMaterial.new()
 var rotor
 var tail
 var npc_mesh={}
@@ -45,6 +46,9 @@ func detail_wheels(root,id,tires):
    rim.position=wheel.position+Vector3(signf(x)*.143,0,0)
 
 func _init():
+ paint_shader.shader=preload("res://autopaint.gdshader")
+ paint_shader.set_shader_parameter("grit",preload("res://art/grit.png"))
+ paint_shader.set_shader_parameter("panorama",preload("res://art/venice_sunset_1k.hdr"))
  finish.vertex_color_use_as_albedo=true
  finish.roughness=.35
  finish.metallic=.21
@@ -99,6 +103,9 @@ func create(game,k,i):
    mat.albedo_color=Color(color)
    mat.metallic=.44
    mat.roughness=.22
+   mat.clearcoat_enabled=true
+   mat.clearcoat=.81
+   mat.clearcoat_roughness=.15
    tank.material_override=mat
    tank.scale*=Vector3(.84+.03*j,1.-j*.018,.91+.024*trim)
    var b=BUILD.new()
@@ -160,7 +167,7 @@ func car_body(i):
      b.st.add_vertex(vertex)
   prev=ring
  b.box(Vector3(0,.52,0),Vector3(1.65,.4,length*2),paint)
- b.box(Vector3(0,(h+nose)*.5,(rear-.18)*length*.5),Vector3(1.67,h-nose,length*(rear+.18)),GLASS)
+ b.box(Vector3(0,(h+nose)*.5,(rear-.18)*length*.5),Vector3(1.67,h-nose,length*(rear+.18)),GLASS,Vector3.ZERO,.55)
  b.box(Vector3(0,h,(rear-.18)*length*.5),Vector3(1.67,.074,length*(rear+.19)),paint)
  for side in [-1,1]:
   var edge=-.18*length if side<0 else rear*length
@@ -168,7 +175,7 @@ func car_body(i):
   var slope=-side*atan2(sweep,h-nose)
   var pane=Vector3(0,(h+nose)*.5,edge+side*sweep*.5)
   var pane_len=Vector2(sweep,h-nose).length()
-  b.box(pane,Vector3(1.65,pane_len,.083),GLASS,Vector3(slope,0,0))
+  b.box(pane,Vector3(1.65,pane_len,.083),GLASS,Vector3(slope,0,0),.55)
   for sign_x in [-1,1]:
    b.box(pane+Vector3(.835*sign_x,0,0),Vector3(.072,pane_len,.096),paint,Vector3(slope,0,0))
   b.box(Vector3(.84*side,(h+nose)*.5,.29),Vector3(.043,h-nose,.084),DETAIL)
@@ -189,18 +196,29 @@ func car_body(i):
   b.box(Vector3(.69*side,.452,-length-.084),Vector3(.31,.175,.067),DETAIL)
   b.box(Vector3(.57*side,.412,length+.099),Vector3(.31,.107,.091),DETAIL)
   for j in 3:
-   b.box(Vector3((.52+j*.125)*side,nose*.824,-length-.125),Vector3(.089,.052,.023),"ffffef")
+   b.box(Vector3((.52+j*.125)*side,nose*.824,-length-.125),Vector3(.089,.052,.023),"ffffef",Vector3.ZERO,.18)
   b.box(Vector3(0,.289,side*length),Vector3(1.88,.059,.23),DETAIL)
   var edge_height=nose*(.86 if side<0 else 1.)
   b.box(Vector3(0,(edge_height+.28)*.5,side*length),Vector3(1.74,edge_height-.27,.12),paint)
-  b.box(Vector3(side*.644,nose*.78,-length-.075),Vector3(.44,.094,.091),"ffedc8")
-  b.box(Vector3(side*.6,nose*.82,length+.071),Vector3(.59,.095,.086),"ff2721")
+  b.box(Vector3(side*.644,nose*.78,-length-.075),Vector3(.44,.094,.091),"ffedc8",Vector3.ZERO,.18)
+  b.box(Vector3(side*.6,nose*.82,length+.071),Vector3(.59,.095,.086),"ff2721",Vector3.ZERO,.15)
   b.box(Vector3(.63*side,.39,length+.06),Vector3(.21,.1,.19),METAL)
   if k in [3,7]:b.box(Vector3(side*.65,nose+.19,length-.29),Vector3(.068,.31,.12),DETAIL)
  for j in 5:b.box(Vector3(0,.42+.05*j,-length-.076),Vector3(.75,.033,.05),DETAIL)
  if k in [3,7]:b.box(Vector3(0,nose+.35,length-.29),Vector3(1.87,.069,.28),DETAIL)
  b.box(Vector3(0,.56,length+.09),Vector3(.44,.14,.04),"fffce9")
- npc_mesh[i]=b.finish(finish)
+ # Recessed air intakes, diffusers, rocker seams and chamfered bumper trim.
+ for side in [-1,1]:
+  b.bevel(Vector3(side*.63,.464,-length-.127),Vector3(.37,.182,.072),.029,DETAIL,.76)
+  b.bevel(Vector3(side*.65,.423,length+.135),Vector3(.224,.129,.143),.043,METAL,.76)
+  b.bevel(Vector3(side*.65,.423,length+.155),Vector3(.183,.091,.139),.029,DETAIL)
+  b.box(Vector3(side*(width+.004),nose-.265,.193),Vector3(.014,.419,.012),DETAIL)
+  b.box(Vector3(side*.836,h+.038,length*.11),Vector3(.017,.017,.47*length),METAL,Vector3.ZERO,.75)
+  for j in 4:
+   b.box(Vector3(side*.63,.415+j*.036,-length-.165),Vector3(.269,.009,.015),METAL,Vector3.ZERO,.73)
+ for j in range(-3,4):
+  b.box(Vector3(.136*j,.316,length+.019),Vector3(.021,.175,.315),DETAIL,Vector3(-.23,0,0))
+ npc_mesh[i]=b.finish(paint_shader)
  return npc_mesh[i]
 
 func boat(root,j,paint):

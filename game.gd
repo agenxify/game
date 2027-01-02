@@ -3,6 +3,8 @@ extends Node3D
 @onready var cam=$Camera
 var interiors=preload("res://interiors.gd").new()
 var combat=preload("res://combat.gd").new()
+var optics=preload("res://cinematography.gd").new()
+var chassis=preload("res://chassis.gd").new()
 var slip=Vector2.ZERO
 var third=false
 var body
@@ -119,6 +121,7 @@ func _ready():
  body=world.citizens.person(self,Vector3.ZERO)
  body.scale=Vector3.ONE*.97
  body.visible=false
+ optics.init(self)
  recover()
  climate.tick(self,0)
  world.update_water(p,0)
@@ -186,6 +189,7 @@ func park(i):
  headlights[i].visible=false
 
 func recover():
+ chassis.reset()
  interiors.clear()
  slip=Vector2.ZERO
  ride=-1
@@ -229,6 +233,7 @@ func location(v):
  return Vector2(v.global_position.x,v.global_position.z)
 
 func board(slot):
+ chassis.reset()
  slip=Vector2.ZERO
  ride=slot
  rider.visible=ride==1
@@ -336,6 +341,9 @@ func _input(event):
    KEY_G:
     if playing:
      garage.open("garage",maxi(ride,0))
+   KEY_N:
+    optics.blur=not optics.blur
+    say("Motion blur on" if optics.blur else "Motion blur off")
    KEY_B:
     mute=not mute
     AudioServer.set_bus_mute(0,mute)
@@ -465,6 +473,7 @@ func move_player(dt,f,s):
    if not plane:
     factory.rotor.rotate_y(28.*dt)
     factory.tail.rotate_x(36.*dt)
+  var before_drive=speed
   var drag=thrust*speed*abs(speed)/(top*top)
   var drive=f*thrust*(1.8 if speed*f<0 else 1.)
   if ride==0 and f*speed<0:
@@ -478,16 +487,16 @@ func move_player(dt,f,s):
   if ride in [1,2] and Input.is_key_pressed(KEY_SPACE):speed=move_toward(speed,0,dt*22*grip)
   steer=lerpf(steer,s,1-exp(-[6.,8.,2.6,3.2][ride]*dt*grip))
   var turn=clampf(speed/5,-1,1)/(1.+abs(speed)*.025) if ride!=3 else .82
-  if drift:turn*=1.85
-  yaw-=dt*steer*spec[2]*turn*sqrt(grip)
+  if ride==0:
+   var group=factory.motors.cars[factory.selected[0]][1]
+   yaw-=chassis.step(dt,speed,(speed-before_drive)/dt,s,drift,grip,spec[2],group)
+   speed*=exp(-dt*minf(.9,chassis.slide*.46))
+  else:yaw-=dt*steer*spec[2]*turn*sqrt(grip)
   front=forward()
   var motion=front*speed
   if ride==0:
-   var sideways=front.orthogonal()
-   var carry=slip.dot(sideways)*exp(-dt*grip*(1.24 if drift else 9.))
-   motion+=sideways*clampf(carry,-abs(speed)*.95,abs(speed)*.95)
-   slip=motion.limit_length(abs(speed)*1.13)
-   motion=slip
+   motion+=Vector2(-front.y,front.x)*chassis.lateral
+   slip=motion
   var sub=maxi(1,ceili(motion.length()*dt/.48))
   var v=fleet[ride]
   for n in sub:
@@ -517,6 +526,7 @@ func move_player(dt,f,s):
    if valid:p=q
    else:
     impact(abs(speed))
+    if ride==0:chassis.reset()
     if ride==0:
      var slide=Vector2(motion.x,0) if abs(motion.x)>abs(motion.y) else Vector2(0,motion.y)
      if world.allowed(p+slide*dt/sub,false,true) and not traffic.blocked(p+slide*dt/sub+front*1.55):
@@ -545,6 +555,9 @@ func move_player(dt,f,s):
   var lateral=front.orthogonal()
   var bank=atan((world.level(p+lateral)-world.level(p-lateral))*.5)
   var incline=atan(grade)
+  if ride==0:
+   incline+=chassis.pitch
+   bank+=chassis.roll
   if ride==2:
    var span=v.scale.z*2.05
    incline=atan((world.wave(p+front*span,clock)-world.wave(p-front*span,clock))/(span*2))+.002*speed
@@ -556,9 +569,9 @@ func move_player(dt,f,s):
     bank=-steer*.56*smoothstep(0.,12.,altitude)
     incline=atan2(flight,maxf(25.,speed))*smoothstep(0.,4.,altitude)
   v.rotation.x=lerpf(v.rotation.x,incline,1-exp(-9*dt))
-  v.rotation.z=lerpf(v.rotation.z,bank+steer*speed/top*[.055,-.41,.12,0.][ride],1-exp(-9*dt))
+  v.rotation.z=lerpf(v.rotation.z,bank+steer*speed/top*[0.,-.41,.12,0.][ride],1-exp(-9*dt))
   v.visible=not cabin
-  if ride<2:wheels[ride].spin(dt,speed,steer,world)
+  if ride<2:wheels[ride].spin(dt,speed,chassis.rack if ride==0 else steer,world)
   if ride==1:rider.pose(steer,speed,clock)
   var lamp=headlights[ride]
   lamp.visible=$Camera/Torch.visible
@@ -566,6 +579,7 @@ func move_player(dt,f,s):
   lamp.rotate_object_local(Vector3.RIGHT,-.12)
 
 func update_camera(dt):
+ optics.lens_motion(self,dt)
  var alpha=Engine.get_physics_interpolation_fraction() if dt>0 else 1.
  var q=previous.lerp(p,alpha)
  var h=lerpf(last_height,ground()+jump if ride<0 else fleet[ride].position.y,alpha)
@@ -585,7 +599,7 @@ func update_camera(dt):
  else:
   var v=fleet[ride]
   var body_yaw=lerp_angle(previous_yaw,yaw,alpha)
-  look_yaw=body_yaw+orbit
+  look_yaw=body_yaw+orbit+optics.lag
   if cabin:
    h+=[1.57,1.51,1.87,1.68][ride]*v.scale.y
    tilt+=v.rotation.x*.64
@@ -614,6 +628,7 @@ func update_camera(dt):
 func _process(dt):
  if world.coast.airports.departure_time>=0:
   world.coast.airports.fly(self,dt)
+  optics.update(self)
   return
  if not playing:return
  # Apply unscaled device motion on rendered frames. Never recenter during mouse input.
@@ -624,6 +639,7 @@ func _process(dt):
  else:orbit=wrapf(orbit-turn.x,-PI,PI)
  pitch=clampf(pitch-turn.y+dt*1.45*(int(Input.is_key_pressed(KEY_UP))-int(Input.is_key_pressed(KEY_DOWN))),-1.35,1.35)
  update_camera(dt)
+ optics.update(self)
  fx.tick(self,dt)
  ui_timer-=dt
  if ui_timer<0:
@@ -663,6 +679,7 @@ func _physics_process(dt):
  traffic.tick(self,dt)
  world.buildings.routines(self,dt)
  world.update_water(p,clock)
+ optics.contact(self)
  if ride!=2:
   var boat=fleet[2]
   var q=location(boat)

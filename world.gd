@@ -49,9 +49,9 @@ func _ready():
  env.adjustment_saturation=1.17
  env.adjustment_contrast=1.046
  env.glow_enabled=true
- env.glow_intensity=.52
+ env.glow_intensity=.74
  env.glow_strength=.73
- env.glow_hdr_threshold=1.24
+ env.glow_hdr_threshold=.93
  env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
  get_viewport().world_3d.environment=env
  sea=MeshInstance3D.new()
@@ -59,11 +59,13 @@ func _ready():
  plane.size=Vector2(8100,8100)
  plane.subdivide_depth=384
  plane.subdivide_width=384
+ sea.layers=2
  sea.mesh=plane
  sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  sea.extra_cull_margin=12
  var water=ShaderMaterial.new()
  water.shader=preload("res://sea.gdshader")
+ for mat in [water,sky]:mat.set_shader_parameter("panorama",preload("res://art/venice_sunset_1k.hdr"))
  water.set_shader_parameter("dome",preload("res://art/sky.png"))
  sea.material_override=water
  add_child(sea)
@@ -198,6 +200,7 @@ func terrain():
    var tile=MeshInstance3D.new()
    tile.mesh=ArrayMesh.new()
    tile.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods)
+   tile.layers=2
    tile.material_override=m
    tile.visibility_range_end=5400
    add_child(tile)
@@ -336,6 +339,7 @@ func meadow(rng):
  for i in 26000:
   clumps.append(Transform3D(Basis(Vector3.UP,i),Vector3(rng.randf_range(-40,40),0,rng.randf_range(-40,40))))
  grass_node=scatter(blade,clumps)
+ grass_node.layers=2
  grass_node.custom_aabb=AABB(Vector3(-45,-60,-45),Vector3(90,1150,90))
  grass_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  small=[grass_node]

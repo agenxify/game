@@ -29,11 +29,7 @@ func start(game):
 
 func create(c):
  var node=factory.mount(world.harbor,factory.car_body(c.style))
- for x in [-.965,.965]:
-  for z in [-1.38,1.38]:
-   var wheel=factory.mount(node,tire)
-   wheel.position=Vector3(x,.46,z)
-   wheel.rotation.z=PI*.5
+ factory.detail_wheels(node,c.style,tire)
  c.node=node
 
 func tick(game,dt):

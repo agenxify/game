@@ -8,7 +8,27 @@ func check(ok,detail):
   issues.append(detail)
   if issues.size()<12:push_error(str(detail))
 
+func skid(grip,brake,aid):
+ var m=preload("res://chassis.gd").new()
+ m.assist=aid
+ var peak=0.
+ for i in 180:
+  m.step(1./60.,21.,0.,.76 if i<40 else 0.,brake and i<40,grip,1.75,3)
+  peak=maxf(peak,m.slide)
+ return Vector2(peak,m.slide)
+
 func run():
+ var test=preload("res://chassis.gd").new()
+ for i in 30:test.step(1./60.,14.,5.,.5,false,1.,1.5,2)
+ check(test.rear_load>.46 and test.pitch>0 and test.roll>0,"Acceleration and lateral transfer")
+ for i in 30:test.step(1./60.,12.,-8.,0.,false,1.,1.5,2)
+ check(test.rear_load<.46 and test.pitch<0,"Brake dive")
+ for grip in [1.,.86]:
+  var free=skid(grip,false,test.assist)
+  var slide=skid(grip,true,test.assist)
+  var unassisted=skid(grip,true,0.)
+  check(slide.x>2.*free.x and slide.y<.02 and slide.y<unassisted.y,"Handbrake and countersteer")
+  print("Grip ",grip," peak rear slip ",slide.x," recovered ",slide.y)
  var game=load("res://main.tscn").instantiate()
  root.add_child(game)
  await process_frame
@@ -22,6 +42,12 @@ func run():
    var array=w.land.get_shader_parameter(key)
    check(array.get_width()==4096 and array.get_layers()==9,"4K map array "+key)
   print("Terrain arrays ",w.texture_size," px, 4K issues ",issues.size())
+ game.climate.wet=.8
+ game.optics.update(game)
+ check(w.land.get_shader_parameter("mirror_active"),"Wet pavement mirror")
+ game.climate.wet=0.
+ game.optics.update(game)
+ check(not w.land.get_shader_parameter("mirror_active"),"Dry road")
  var town=w.buildings
  var c=game.climate
  for lot in town.lots:
@@ -148,6 +174,18 @@ func run():
    for n in 95:game.move_player(1./60,1,0)
    check(game.ride==slot and game.p.distance_to(start)>1.5,"No drive "+game.factory.title(slot,pick))
    game.update_camera(.016)
+   if slot==0 and pick==0:
+    game.speed=50.
+    game.update_camera(0.)
+    game.optics.update(game)
+    check(game.optics.film.get_shader_parameter("shutter")>.5,"Speed blur")
+    var key=InputEventKey.new()
+    key.pressed=true
+    key.keycode=KEY_N
+    game._input(key)
+    game.optics.update(game)
+    check(game.optics.film.get_shader_parameter("shutter")==0.,"Motion blur toggle")
+    game._input(key)
    game.speed=0
    if slot==3:game.altitude=0.
    if pick%5==0:await process_frame
